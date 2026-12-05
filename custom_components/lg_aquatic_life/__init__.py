@@ -128,7 +128,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool
 
     # The device itself first: the pumps are registered as its child devices.
     registry = dr.async_get(hass)
-    controller = registry.async_get_or_create(config_entry_id=entry.entry_id, **controller_device_info(coordinator))
+    info = controller_device_info(coordinator)
+    if hasattr(registry, "async_get_or_create_from_info"):
+        # Newer Home Assistant: a DeviceInfo is a dataclass, unpacking it is deprecated
+        controller = registry.async_get_or_create_from_info(config_entry_id=entry.entry_id, device_info=info)
+    else:
+        controller = registry.async_get_or_create(config_entry_id=entry.entry_id, **info)
     coordinator.controller_device_id = controller.id
     for n in getattr(coordinator, "fitted", ()):
         child = registry.async_get_or_create_child(

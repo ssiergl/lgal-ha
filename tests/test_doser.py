@@ -102,6 +102,21 @@ async def _true(value):
     return bool(value)
 
 
+async def test_controller_registered_from_device_info(hass: HomeAssistant, mock_device: str) -> None:
+    """Newer Home Assistant registers a DeviceInfo dataclass as is (unpacking it is deprecated)."""
+    calls = []
+
+    def from_info(self, *, config_entry_id, device_info, config_subentry_id=None):
+        calls.append(device_info)
+        return self.async_get_or_create(config_entry_id=config_entry_id, **device_info)
+
+    with patch.object(dr.DeviceRegistry, "async_get_or_create_from_info", from_info, create=True):
+        entry = await _setup(hass, mock_device)
+    assert len(calls) == 1 and (DOMAIN, MAC) in calls[0]["identifiers"]
+    device = dr.async_get(hass).async_get(entry.runtime_data.coordinator.controller_device_id)
+    assert device and (DOMAIN, MAC) in device.identifiers
+
+
 async def test_old_entity_ids_are_fixed_once(hass: HomeAssistant, mock_device: str) -> None:
     """Ids from pump names and areas (restored after removing and re-adding) are renamed once."""
     ents = er.async_get(hass)
