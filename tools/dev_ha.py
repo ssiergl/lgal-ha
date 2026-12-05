@@ -49,23 +49,8 @@ logger:
     custom_components.lg_aquatic_life: debug
 """
 
-DASHBOARD = {
-    "title": "LGAL",
-    "views": [
-        {
-            "title": "Doser",
-            "path": "doser",
-            "type": "sections",
-            "max_columns": 3,
-            "sections": [
-                {"type": "grid", "column_span": 3, "cards": [{"type": "custom:lgal-doser-card", "title": "LGAL Doser"}]},
-                {"type": "grid", "cards": [{"type": "custom:lgal-doser-schedule-card", "pump": 1}]},
-                {"type": "grid", "cards": [{"type": "custom:lgal-doser-schedule-card", "pump": 5}]},
-                {"type": "grid", "cards": [{"type": "custom:lgal-doser-history-card", "days": 14}]},
-            ],
-        }
-    ],
-}
+# the integration's dashboard template: an overview per doser and a sub page per pump
+DASHBOARD = {"strategy": {"type": "custom:lgal-doser"}}
 
 
 def prepare() -> None:

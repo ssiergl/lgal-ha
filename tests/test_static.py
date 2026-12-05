@@ -119,7 +119,7 @@ def test_error_codes_are_translated() -> None:
     for key, value in exceptions.items():
         names = set(placeholders.findall(value["message"]))
         if key.startswith("err_"):
-            assert names <= {"code", "message", "retry", "conflicts"}, key
+            assert names <= {"code", "message", "retry", "conflicts", "pump"}, key
 
 
 def test_manifest_and_version() -> None:
@@ -139,7 +139,7 @@ def test_card_files_exist_and_carry_the_version() -> None:
         for tag in (
             "lgal-doser-card", "lgal-doser-manual-card", "lgal-doser-schedule-card", "lgal-doser-boost-card",
             "lgal-doser-calibration-card", "lgal-doser-pump-settings-card", "lgal-doser-device-card",
-            "lgal-doser-history-card",
+            "lgal-doser-history-card", "ll-strategy-dashboard-lgal-doser",
         ):
             assert f'"{tag}"' in text, tag
     readme = (BASE.parent.parent / "README.md").read_text("utf-8")
@@ -150,6 +150,52 @@ def test_card_files_exist_and_carry_the_version() -> None:
 def test_card_javascript_parses() -> None:
     for card in CARD_FILES:
         subprocess.run(["node", "--check", str(BASE / "frontend" / card)], check=True)
+
+
+# Loads the cards with a few browser stand-ins and generates the dashboard template for a doser
+# with two pumps: an overview whose containers open the pump pages, and a sub page per pump.
+STRATEGY_JS = r"""
+const defined = new Map();
+globalThis.window = globalThis;
+globalThis.HTMLElement = class {};
+globalThis.customElements = { get: (t) => defined.get(t), define: (t, c) => defined.set(t, c) };
+globalThis.matchMedia = () => ({ matches: false });
+console.info = () => {};
+require(process.argv[1]);
+const entities = {}, states = {};
+const add = (id, device, key, attributes = {}, state = "idle") => {
+  entities[id] = { platform: "lg_aquatic_life", device_id: device, translation_key: key };
+  states[id] = { state, attributes };
+};
+add("sensor.alarm", "ctrl", "alarm", { doser: "aa:bb" }, "ok");
+add("sensor.p1", "dev1", "activity", { doser: "aa:bb", pump: 1 });
+add("sensor.p2", "dev2", "activity", { doser: "aa:bb", pump: 2 });
+add("text.p2_name", "dev2", "name", {}, "KH");
+const hass = { entities, states, devices: { ctrl: { name: "LGAL Doser" } }, locale: { language: "de" } };
+const info = window.customStrategies.find((s) => s.type === "lgal-doser" && s.strategyType === "dashboard");
+if (!info) throw new Error("strategy not registered");
+defined.get("ll-strategy-dashboard-lgal-doser").generate({}, hass).then((r) => process.stdout.write(JSON.stringify(r)));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_dashboard_strategy_generates_pump_pages() -> None:
+    out = subprocess.run(
+        ["node", "-e", STRATEGY_JS, str(BASE / "frontend" / CARD_FILES[0])], check=True, capture_output=True, text=True
+    ).stdout
+    views = json.loads(out)["views"]
+    assert [v["path"] for v in views] == ["doser", "pump-1", "pump-2"]
+    overview, pump1, pump2 = views
+    assert overview["title"] == "LGAL Doser" and not overview.get("subview")
+    doser_card = overview["sections"][0]["cards"][0]
+    assert doser_card == {"type": "custom:lgal-doser-card", "device": "ctrl", "navigation_path": "pump-{pump}"}
+    assert pump1["subview"] and pump2["subview"]
+    assert pump1["title"] == "Pumpe 1" and pump2["title"] == "KH"
+    cards = [c for section in pump2["sections"] for c in section["cards"]]
+    assert {c["type"] for c in cards} == {
+        f"custom:lgal-doser-{k}-card" for k in ("manual", "boost", "schedule", "history", "pump-settings", "calibration")
+    }
+    assert all(c["device"] == "dev2" for c in cards)
 
 
 def test_brand_images() -> None:

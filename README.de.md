@@ -11,10 +11,12 @@ zusätzlichen Container. Geräte im Netz werden per mDNS von selbst gefunden; du
 API-Schlüssel ein.
 
 Erster Gerätetyp ist der **LGAL Doser** (1 bis 5 Pumpenköpfe). Weitere Gerätetypen kommen als kleine
-Module dazu. Drei Dashboard-Karten sind dabei und werden von der Integration selbst als Ressource
-eingetragen.
+Module dazu. Dashboard-Karten und eine **Dashboard-Vorlage** (Übersicht plus eine Unterseite je
+Pumpe) sind dabei und werden von der Integration selbst als Ressource eingetragen.
 
-Voraussetzung: **Home Assistant 2026.10** oder neuer.
+Voraussetzung: **Home Assistant 2026.10** oder neuer. Ab Firmware 0.1.1 kommen „Behälter leer“
+(Alarm, Pausieren, Menge seit leer), Schlauch leeren, die Boost-Vorschau und die Sperrzeit-Option
+„Nachfragen“ dazu; mit älterer Firmware fehlen nur diese Entitäten und Optionen.
 
 ## Installation
 
@@ -52,43 +54,56 @@ z. B. `binary_sensor.lgal_doser_5_1122_alarm`. Benennst du eine Pumpe um oder st
 einen anderen Bereich, ändern sich die angezeigten Namen, die IDs (und damit deine Automationen)
 bleiben. Alte IDs, die Home Assistant beim Entfernen und erneuten Hinzufügen der Integration
 zurückgibt, werden einmal auf dieses Schema umbenannt; IDs, die du danach selbst änderst, bleiben. Pro Pumpe gibt es u. a.
-Behälterinhalt, Füllstand, Reichweite, heute dosiert/geplant, nächste Dosis, Aktivität mit Fortschritt
-(live), letztes Ergebnis, Zeitplan, Kalibrierung, Schlauchverschleiß, Alarme als Binärsensoren,
-Betriebsart, Tageslimit, Behältergröße, Name, Tasten für Dosieren/Stopp/Aufgefüllt und eine
-Ereignis-Entität. Am Doser: Alarm und Warnung (wie die Status-LED), Uhr, 24-V-Versorgung,
+Behälterinhalt (2 Nachkommastellen), Füllstand, Reichweite (ganze Tage, abgerundet; 0 = leer, genauer
+Wert als Attribut `exact_days`), „Seit leer“ (ml und Dosen seit der Behälter leer war), heute
+dosiert/geplant, nächste Dosis, Aktivität mit Fortschritt (live, auch „Leert“ und „pausiert“),
+letztes Ergebnis, Zeitplan, Kalibrierung, Pumpenschlauch-Verschleiß, Alarme als Binärsensoren (neu:
+**Behälter leer**, kritisch, zusammen mit „fast leer“, endet mit dem Auffüllen), Betriebsart, „Bei
+leerem Behälter“ (weiter dosieren / pausieren), Tageslimit, Behältergröße, Name, Tasten für
+Dosieren/Stopp/Aufgefüllt und eine Ereignis-Entität. Am Doser: Alarm und Warnung (wie die Status-LED), Uhr, 24-V-Versorgung,
 Live-Verbindung, LED-Nachtmodus, Alle stoppen, Neustart und Firmware-Update.
 
 ## Aktionen
 
-`dose`, `stop`, `prime`, `calibrate`, `set_container`, `refill`, `set_tube_hours`, `set_schedule`,
-`start_boost`, `stop_boost`, `set_lock_rules`, `get_history`, `get_daily_history` (Domain
-`lg_aquatic_life`). Alle nehmen ein `device_id`: das Pumpengerät oder den Doser plus `pump: 1…5`.
+`dose` (mit `lock: queue/override` für die Sperrzeit-Option „Nachfragen“), `stop`, `prime`, `drain`
+(Schlauch rückwärts in den Behälter leeren), `calibrate`, `set_container`, `refill`, `set_tube_hours`,
+`set_schedule`, `start_boost`, `preview_boost` (welche Dosen ein Boost träfe und wann er endet),
+`stop_boost`, `set_lock_rules` (`manual: reject/queue/ask`), `get_history`, `get_daily_history` (1–90
+Tage oder `from_date`/`to_date`) (Domain `lg_aquatic_life`). Alle nehmen ein `device_id`: das Pumpengerät oder den Doser plus `pump: 1…5`.
 Fehler des Geräts kommen als verständliche, übersetzte Meldung zurück.
 
-Jeder Eintrag der Geräte-Historie (Dosierung, ausgelassene Dosis, Ansaugen, Kalibrierung, Alarme, …)
+Jeder Eintrag der Geräte-Historie (Dosierung, ausgelassene Dosis, Füllen, Leeren, Kalibrierung, Alarme, …)
 ist ein Ereignis der Ereignis-Entitäten und ein `lg_aquatic_life_event` auf dem Event-Bus.
 
 ## Karten
 
+Am einfachsten: **Einstellungen → Dashboards → Dashboard hinzufügen → LGAL Doser**. Das Dashboard
+baut sich selbst: je Doser eine Übersicht (Behälter, Historie, Gerät) und je Pumpe eine
+**Unterseite** mit ihren Karten. Tippen auf einen Behälter öffnet die Seite der Pumpe, der
+Zurück-Pfeil führt zurück – wie überall in Home Assistant. Neue Pumpen erscheinen von selbst; wer
+das Layout ändern will, nimmt im Dashboard-Menü *Kontrolle übernehmen*. In YAML:
+`strategy: {type: custom:lgal-doser}`.
+
 ```yaml
 type: custom:lgal-doser-card            # Übersicht: ein Messzylinder je Pumpe mit Füllstand, ml-Skala,
-                                        # Reichweite, heute und nächster Dosis. Tippen öffnet den
-                                        # Pumpendialog mit den Reitern Dosieren, Zeitplan, Boost,
-                                        # Kalibrierung, Pumpe und Gerät
+                                        # Reichweite (ganze Tage, „< 1 Tag“), leer rot mit „Leer · seitdem
+                                        # x ml dosiert/ausgelassen“ und „Pausiert“, heute, nächste Dosis
+navigation_path: pump-{pump}            # Tippen öffnet diese Ansicht ({pump} = Pumpennummer);
+                                        # ohne: Mehr-Info-Dialog der Pumpe
 ```
 
-Jeder Reiter gibt es auch als eigene Karte für eine Pumpe (`device: <Pumpengerät>` oder der Doser
-plus `pump: 2`), etwa für eine Seite je Pumpe:
+Die Karten für eine Pumpe (`device: <Pumpengerät>` oder der Doser plus `pump: 2`), etwa für eine
+eigene Unterseite je Pumpe:
 
 | Karte | Inhalt |
 |---|---|
-| `custom:lgal-doser-manual-card` | Manuelle Dosierung (Menge, Geschwindigkeit, Bestätigung, Stopp) und Ansaugen per Halten |
+| `custom:lgal-doser-manual-card` | Manuelle Dosierung (Menge, Geschwindigkeit, Bestätigung, Stopp), Schlauch füllen und leeren per Halten; bei „Nachfragen“ in einer Sperrzeit: „Danach dosieren“ oder „Trotzdem dosieren“ |
 | `custom:lgal-doser-schedule-card` | Dosierplan: 24-h-Balken, Assistenten (Neuer Zeitplan, Gesamtmenge, Anzahl Dosierungen), Wochentage zum Antippen, Editor (Tagesmenge verteilen oder Einzelzeiten, Tage, Stromausfall), speichern |
-| `custom:lgal-doser-boost-card` | Boost über Tage oder Dosierungen, laufenden Boost beenden |
+| `custom:lgal-doser-boost-card` | Boost über Tage (Plan täglich) oder Dosierungen (sonst), mit Vorschau vom Gerät (Dosen, Anteil je Dosis, Ende), Warnung bei nur einer Dosis oder über dem Tageslimit; laufenden Boost beenden |
 | `custom:lgal-doser-calibration-card` | Kalibrier-Assistent Schritt für Schritt |
-| `custom:lgal-doser-pump-settings-card` | Name, Betriebsart, Geschwindigkeit, Tageslimit, Behälter, Schwellen, Erinnerung, Schlauch |
-| `custom:lgal-doser-device-card` | (Doser) Alle stoppen, Neustart, Nachtmodus der Status-LED, Sperrzeiten, Firmware |
-| `custom:lgal-doser-history-card` | dosierte ml je Tag und Pumpe (7/14/30/60 Tage) |
+| `custom:lgal-doser-pump-settings-card` | Name, Betriebsart, Geschwindigkeit, Tageslimit, Behälter, „Bei leerem Behälter“, Schwellen, Erinnerung, Pumpenschlauch; nach dem Auffüllen das Angebot, die fehlende Menge als Boost nachzuholen |
+| `custom:lgal-doser-device-card` | (Doser) Alle stoppen, Neustart, Nachtmodus der Status-LED, Sperrzeiten (ablehnen / warten / nachfragen), Firmware |
+| `custom:lgal-doser-history-card` | dosierte ml je Tag und Pumpe (7/14/30/60/90 Tage) |
 
 Alle Karten haben einen visuellen Editor, finden Doser und Pumpen selbst, nehmen Farben, Flächen und
 Bedienelemente aus dem Theme und sprechen Deutsch oder Englisch je nach Sprache des Benutzers.

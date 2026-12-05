@@ -7,14 +7,15 @@ OUT = pathlib.Path(sys.argv[1])
 
 def t(en, de): return (en, de)
 
-ACTIVITY = {"idle": t("Idle", "Bereit"), "dosing": t("Dosing", "Dosiert"), "priming": t("Priming", "Ansaugen"), "calibrating": t("Calibrating", "Kalibriert")}
+ACTIVITY = {"idle": t("Idle", "Bereit"), "dosing": t("Dosing", "Dosiert"), "priming": t("Priming", "Ansaugen"), "calibrating": t("Calibrating", "Kalibriert"),
+            "draining": t("Emptying", "Leert")}
 RESULT = {"success": t("Done", "Erledigt"), "aborted": t("Stopped", "Abgebrochen"), "fault": t("Driver fault", "Treiberfehler"),
           "locked": t("Locked", "Gesperrt"), "supply_missing": t("No 24 V supply", "Keine 24-V-Versorgung"),
           "supply_low": t("24 V supply too low", "24-V-Versorgung zu niedrig"), "heartbeat_lost": t("Released", "Losgelassen"),
           "max_duration": t("Maximum duration", "Maximaldauer")}
 PUMP_EVENTS = {"dose": t("Dose", "Dosierung"), "skip": t("Dose skipped", "Dosis übersprungen"), "prime": t("Priming", "Ansaugen"),
-    "calib_run": t("Calibration run", "Kalibrierlauf"), "container": t("Container", "Behälter"), "calibration": t("Calibration applied", "Kalibrierung übernommen"),
-    "tube": t("Tube", "Schlauch"), "alarm": t("Alarm", "Alarm"), "alarm_end": t("Alarm ended", "Alarm beendet"), "boost": t("Boost", "Boost"),
+    "drain": t("Tube emptied", "Schlauch geleert"), "calib_run": t("Calibration run", "Kalibrierlauf"), "container": t("Container", "Behälter"), "calibration": t("Calibration applied", "Kalibrierung übernommen"),
+    "tube": t("Pump tube", "Pumpenschlauch"), "alarm": t("Alarm", "Alarm"), "alarm_end": t("Alarm ended", "Alarm beendet"), "boost": t("Boost", "Boost"),
     "mode": t("Mode", "Betriebsart"), "schedule": t("Schedule", "Zeitplan"), "settings": t("Settings", "Einstellungen")}
 DEVICE_EVENTS = {"system": t("System", "System"), "locks": t("Lock rules", "Sperrregeln"), "alarm": t("Alarm", "Alarm"), "alarm_end": t("Alarm ended", "Alarm beendet")}
 
@@ -22,6 +23,7 @@ ENTITY = {
  "sensor": {
   "container_remaining": (t("Container content", "Behälterinhalt"), None),
   "container_level": (t("Container level", "Füllstand"), None),
+  "since_empty": (t("Since empty", "Seit leer"), None),
   "remaining_days": (t("Range", "Reichweite"), None),
   "dosed_today": (t("Dosed today", "Heute dosiert"), None),
   "planned_today": (t("Planned today", "Heute geplant"), None),
@@ -37,8 +39,8 @@ ENTITY = {
   "schedule": (t("Schedule", "Zeitplan"), {"none": t("None", "Keiner"), "spread": t("Spread", "Verteilt"), "times": t("Single times", "Einzelzeiten")}),
   "calibration": (t("Calibration", "Kalibrierung"), None),
   "calibrated_at": (t("Calibrated at", "Kalibriert am"), None),
-  "tube_hours": (t("Tube operating hours", "Schlauch-Betriebsstunden"), None),
-  "tube_wear": (t("Tube wear", "Schlauchverschleiß"), None),
+  "tube_hours": (t("Pump tube hours", "Pumpenschlauch-Betriebsstunden"), None),
+  "tube_wear": (t("Pump tube wear", "Pumpenschlauch-Verschleiß"), None),
   "supply_voltage": (t("Supply voltage", "Versorgungsspannung"), None),
   "last_boot": (t("Last start", "Letzter Start"), None),
   "ip_address": (t("IP address", "IP-Adresse"), None),
@@ -48,12 +50,13 @@ ENTITY = {
  },
  "binary_sensor": {
   "running": t("Running", "Läuft"),
+  "container_empty": t("Container empty", "Behälter leer"),
   "container_low": t("Container almost empty", "Behälter fast leer"),
   "container_warning": t("Container running low", "Behälter wird knapp"),
   "driver_fault": t("Driver fault", "Treiberfehler"),
   "daily_limit_reached": t("Daily limit reached", "Tageslimit erreicht"),
   "calibration_due": t("Calibration due", "Kalibrierung fällig"),
-  "tube_worn": t("Tube worn", "Schlauch verschlissen"),
+  "tube_worn": t("Pump tube worn", "Pumpenschlauch verschlissen"),
   "boost_active": t("Boost", "Boost"),
   "calibration_pending": t("Calibration waiting for measurement", "Kalibrierung wartet auf Messwert"),
   "alarm": t("Alarm", "Alarm"),
@@ -76,16 +79,17 @@ ENTITY = {
  "select": {
   "mode": (t("Mode", "Betriebsart"), {"auto": t("Automatic", "Automatisch"), "manual_only": t("Manual only", "Nur manuell"), "disabled": t("Off", "Aus")}),
   "speed": (t("Speed", "Geschwindigkeit"), {"slow": t("Slow", "Langsam"), "medium": t("Medium", "Mittel"), "fast": t("Fast", "Schnell")}),
+  "on_empty": (t("When the container is empty", "Bei leerem Behälter"), {"continue": t("Keep dosing", "Weiter dosieren"), "pause": t("Pause", "Pausieren")}),
   "direction": (t("Direction", "Drehrichtung"), {"cw": t("Clockwise", "Im Uhrzeigersinn"), "ccw": t("Counter-clockwise", "Gegen den Uhrzeigersinn")}),
   "retract": (t("Retract", "Rückzug"), {"off": t("Off", "Aus"), "global": t("Default", "Standard"), "own": t("Own value", "Eigener Wert")}),
-  "manual_during_lock": (t("Manual dose during lock time", "Manuelle Dosis in Sperrzeit"), {"reject": t("Reject", "Ablehnen"), "queue": t("Wait", "Warten")}),
+  "manual_during_lock": (t("Manual dose during lock time", "Manuelle Dosis in Sperrzeit"), {"reject": t("Reject", "Ablehnen"), "queue": t("Wait", "Warten"), "ask": t("Ask", "Nachfragen")}),
  },
  "switch": {"automatic": t("Schedule", "Zeitplan"), "led_night_mode": t("LED night mode", "LED-Nachtmodus")},
  "text": {"name": t("Name", "Name")},
  "time": {"led_night_start": t("LED night start", "LED-Nacht Beginn"), "led_night_end": t("LED night end", "LED-Nacht Ende")},
  "button": {
   "dose": t("Dose", "Dosieren"), "stop": t("Stop", "Stopp"), "refill": t("Container refilled", "Behälter aufgefüllt"),
-  "tube_replaced": t("Tube replaced", "Schlauch gewechselt"), "boost_stop": t("End boost", "Boost beenden"),
+  "tube_replaced": t("Pump tube replaced", "Pumpenschlauch getauscht"), "boost_stop": t("End boost", "Boost beenden"),
   "stop_all": t("Stop all", "Alle stoppen"), "restart": t("Restart", "Neustart"), "check_update": t("Check for updates", "Nach Updates suchen"),
  },
  "event": {"pump_events": (t("Events", "Ereignisse"), PUMP_EVENTS), "device_events": (t("Events", "Ereignisse"), DEVICE_EVENTS)},
@@ -97,9 +101,10 @@ CODES = {
  "pump_disabled": t("The pump is switched off.", "Die Pumpe ist ausgeschaltet."),
  "pump_not_fitted": t("The pump is not fitted.", "Die Pumpe ist nicht bestückt."),
  "pump_manual_only": t("The pump is set to manual only.", "Die Pumpe steht auf „Nur manuell“."),
- "locked": t("The pumps are locked (firmware update running).", "Die Pumpen sind gesperrt (Firmware-Update läuft)."),
+ "locked": t("The pumps are locked (firmware update or restart running).", "Die Pumpen sind gesperrt (Firmware-Update oder Neustart läuft)."),
  "supply_missing": t("No 24 V supply.", "Keine 24-V-Versorgung."),
  "supply_low": t("The 24 V supply is too low.", "Die 24-V-Versorgung ist zu niedrig."),
+ "container_empty": t("The container is empty and the pump pauses then. Refill it first.", "Der Behälter ist leer und die Pumpe pausiert dann. Erst auffüllen."),
  "daily_limit": t("The daily limit would be exceeded.", "Das Tageslimit würde überschritten."),
  "time_invalid": t("The device has no valid time, the daily limit cannot be checked.", "Das Gerät hat keine gültige Zeit, das Tageslimit kann nicht geprüft werden."),
  "driver_unavailable": t("The pump driver does not answer.", "Der Pumpentreiber antwortet nicht."),
@@ -108,7 +113,10 @@ CODES = {
  "measured_out_of_range": t("The measured amount is implausible (0.25 to 4 times the nominal value).", "Die gemessene Menge ist unplausibel (0,25- bis 4-facher Nennwert)."),
  "no_calibration_run": t("There is no finished calibration run.", "Es gibt keinen abgeschlossenen Kalibrierlauf."),
  "not_priming": t("The pump is not priming.", "Die Pumpe saugt gerade nicht an."),
- "collision_lock": t("A lock time to another pump is running; possible from {retry}.", "Eine Sperrzeit zu einer anderen Pumpe läuft; möglich ab {retry}."),
+ "not_draining": t("Emptying the tube has already stopped.", "Das Leeren des Schlauchs ist bereits beendet."),
+ "collision_lock": t("A lock time to pump {pump} is running; possible from {retry}.", "Eine Sperrzeit zu Pumpe {pump} läuft; möglich ab {retry}."),
+ "collision_lock_ask": t("A lock time to pump {pump} is running until {retry}. Choose with the option 'lock': queue (dose after it) or override (dose anyway).",
+                         "Eine Sperrzeit zu Pumpe {pump} läuft bis {retry}. Wähle mit der Option „lock“: queue (danach dosieren) oder override (trotzdem dosieren)."),
  "queue_full": t("A dose is already waiting for the lock time to end.", "Eine Dosis wartet bereits auf das Ende der Sperrzeit."),
  "no_steps": t("The calibration run has no steps.", "Der Kalibrierlauf hat keine Schritte."),
  "speed_out_of_range": t("Speed out of range.", "Geschwindigkeit außerhalb des Bereichs."),
@@ -116,6 +124,10 @@ CODES = {
  "exceeds_daily_limit": t("The schedule exceeds the daily limit.", "Der Zeitplan überschreitet das Tageslimit."),
  "off_grid": t("Times must lie on the schedule grid (e.g. every 5 minutes): {message}", "Zeiten müssen im Raster liegen (z. B. alle 5 Minuten): {message}"),
  "duplicate_time": t("A time appears twice: {message}", "Eine Zeit kommt doppelt vor: {message}"),
+ "too_many_slots": t("Too many doses per day.", "Zu viele Dosen pro Tag."),
+ "invalid_kind": t("Invalid kind of schedule.", "Ungültige Art von Zeitplan."),
+ "invalid_time": t("Invalid time: {message}", "Ungültige Uhrzeit: {message}"),
+ "invalid_catch_up": t("The catch-up window must be 1 to 1440 minutes.", "Das Nachholfenster muss 1 bis 1440 Minuten lang sein."),
  "invalid_count": t("Invalid number of doses (1–96).", "Ungültige Anzahl Dosen (1–96)."),
  "invalid_range": t("The end must lie after the start.", "Das Ende muss nach dem Beginn liegen."),
  "slots_too_dense": t("Too many doses for this time window.", "Zu viele Dosen für dieses Zeitfenster."),
@@ -129,6 +141,7 @@ CODES = {
  "invalid_param": t("Invalid value: {message}", "Ungültiger Wert: {message}"),
  "setup_required": t("The initial setup of the device is not finished.", "Die Ersteinrichtung des Geräts ist nicht abgeschlossen."),
  "storage_error": t("The device could not save.", "Das Gerät konnte nicht speichern."),
+ "internal_error": t("Internal error of the device.", "Interner Fehler des Geräts."),
 }
 
 EXCEPTIONS = {
@@ -153,11 +166,17 @@ for code, txt in CODES.items():
 DEV_FIELD = {"device_id": (t("Device", "Gerät"), t("A pump, or the doser (then set the pump number).", "Eine Pumpe oder der Doser (dann die Pumpennummer angeben).")),
              "pump": (t("Pump", "Pumpe"), t("Pump number 1–5, only when the doser itself is selected.", "Pumpennummer 1–5, nur wenn der Doser selbst gewählt ist."))}
 SPEED_F = {"speed": (t("Speed", "Geschwindigkeit"), t("Speed tier; default: the pump's setting.", "Geschwindigkeitsstufe; Standard: Einstellung der Pumpe."))}
+DATE_F = {"from_date": (t("From", "Von"), t("First day of a period (together with To; replaces Days).", "Erster Tag eines Zeitraums (zusammen mit Bis; ersetzt Tage).")),
+          "to_date": (t("To", "Bis"), t("Last day of the period (at most 90 days).", "Letzter Tag des Zeitraums (höchstens 90 Tage)."))}
 SERVICES = {
  "dose": (t("Dose", "Dosieren"), t("Doses an amount now (daily limit, lock times and container apply).", "Dosiert jetzt eine Menge (Tageslimit, Sperrzeiten und Behälter gelten)."),
-          {**DEV_FIELD, "amount": (t("Amount", "Menge"), t("Amount in ml.", "Menge in ml.")), **SPEED_F}),
+          {**DEV_FIELD, "amount": (t("Amount", "Menge"), t("Amount in ml.", "Menge in ml.")), **SPEED_F,
+           "lock": (t("During a lock time", "Während einer Sperrzeit"), t("Only when the doser is set to ask: queue (dose when the lock time ends) or override (dose anyway).", "Nur wenn der Doser auf „Nachfragen“ steht: queue (nach der Sperrzeit dosieren) oder override (trotzdem dosieren)."))}),
  "stop": (t("Stop", "Stoppen"), t("Stops a pump (or all, when the doser itself is selected).", "Stoppt eine Pumpe (oder alle, wenn der Doser selbst gewählt ist)."), DEV_FIELD),
  "prime": (t("Prime", "Ansaugen"), t("Fills the tube. With a duration it primes for that long; without one it primes while 'beat' keeps coming (hold to run).", "Füllt den Schlauch. Mit Dauer saugt sie so lange an; ohne Dauer, solange 'beat' kommt (gedrückt halten)."),
+          {**DEV_FIELD, "action": (t("Action", "Aktion"), t("start, beat (keep running) or stop.", "start, beat (weiterlaufen) oder stop.")),
+           "duration": (t("Duration", "Dauer"), t("Seconds (the device stops at its own maximum).", "Sekunden (das Gerät stoppt bei seinem eigenen Maximum).")), **SPEED_F}),
+ "drain": (t("Empty the tube", "Schlauch leeren"), t("Runs the pump backwards and pumps the tube back into the container. With a duration for that long; without one while 'beat' keeps coming (hold to run).", "Lässt die Pumpe rückwärts laufen und pumpt den Schlauch zurück in den Behälter. Mit Dauer so lange; ohne Dauer, solange 'beat' kommt (gedrückt halten)."),
           {**DEV_FIELD, "action": (t("Action", "Aktion"), t("start, beat (keep running) or stop.", "start, beat (weiterlaufen) oder stop.")),
            "duration": (t("Duration", "Dauer"), t("Seconds (the device stops at its own maximum).", "Sekunden (das Gerät stoppt bei seinem eigenen Maximum).")), **SPEED_F}),
  "calibrate": (t("Calibrate", "Kalibrieren"), t("Calibration: start a run, then apply the amount measured in the cup, or cancel.", "Kalibrierung: Lauf starten, dann die im Messbecher gemessene Menge übernehmen oder abbrechen."),
@@ -166,7 +185,7 @@ SERVICES = {
  "set_container": (t("Set container", "Behälter setzen"), t("Sets container size and/or content. Size alone = new, full container; size 0 = no tracking.", "Setzt Behältergröße und/oder Inhalt. Nur Größe = neuer, voller Behälter; Größe 0 = keine Verfolgung."),
           {**DEV_FIELD, "capacity": (t("Size", "Größe"), t("Container size in ml.", "Behältergröße in ml.")), "remaining": (t("Content", "Inhalt"), t("Current content in ml.", "Aktueller Inhalt in ml."))}),
  "refill": (t("Container refilled", "Behälter aufgefüllt"), t("Sets the content to the container size.", "Setzt den Inhalt auf die Behältergröße."), DEV_FIELD),
- "set_tube_hours": (t("Set tube hours", "Schlauchstunden setzen"), t("Sets the tube operating hours; 0 = new tube (calibrate again afterwards).", "Setzt die Schlauch-Betriebsstunden; 0 = neuer Schlauch (danach neu kalibrieren)."),
+ "set_tube_hours": (t("Set pump tube hours", "Pumpenschlauch-Stunden setzen"), t("Sets the operating hours of the pump tube; 0 = new pump tube (fill the tube and calibrate again afterwards).", "Setzt die Betriebsstunden des Pumpenschlauchs; 0 = neuer Pumpenschlauch (danach Schlauch füllen und neu kalibrieren)."),
           {**DEV_FIELD, "hours": (t("Hours", "Stunden"), t("Operating hours.", "Betriebsstunden."))}),
  "set_schedule": (t("Set schedule", "Zeitplan setzen"), t("Sets the pump's schedule. Fields left out keep their current value; kind 'none' deletes it.", "Setzt den Zeitplan der Pumpe. Weggelassene Felder behalten ihren Wert; Art 'none' löscht ihn."),
           {**DEV_FIELD,
@@ -186,17 +205,19 @@ SERVICES = {
  "start_boost": (t("Start boost", "Boost starten"), t("Doses an extra amount spread over days or over the next scheduled doses.", "Dosiert eine Zusatzmenge verteilt über Tage oder die nächsten geplanten Dosen."),
           {**DEV_FIELD, "amount": (t("Amount", "Menge"), t("Extra amount in ml.", "Zusatzmenge in ml.")),
            "days": (t("Days", "Tage"), t("Spread over 1–30 days.", "Verteilt über 1–30 Tage.")), "doses": (t("Doses", "Dosen"), t("Spread over the next 1–100 doses.", "Verteilt über die nächsten 1–100 Dosen."))}),
+ "preview_boost": (t("Preview boost", "Boost-Vorschau"), t("Returns what a boost started now would cover: the number of scheduled doses in the period and its end.", "Liefert, was ein jetzt gestarteter Boost abdeckt: die Anzahl geplanter Dosen im Zeitraum und sein Ende."),
+          {**DEV_FIELD, "days": (t("Days", "Tage"), t("Over 1–30 days.", "Über 1–30 Tage.")), "doses": (t("Doses", "Dosen"), t("Over the next 1–100 doses.", "Über die nächsten 1–100 Dosen."))}),
  "stop_boost": (t("End boost", "Boost beenden"), t("Ends a running boost.", "Beendet einen laufenden Boost."), DEV_FIELD),
  "set_lock_rules": (t("Set lock rules", "Sperrregeln setzen"), t("Minimum gaps between pumps and what a manual dose does during a lock time.", "Mindestabstände zwischen Pumpen und was eine manuelle Dosis in der Sperrzeit tut."),
-          {**DEV_FIELD, "manual": (t("Manual dose", "Manuelle Dosis"), t("reject or queue.", "reject oder queue.")),
+          {**DEV_FIELD, "manual": (t("Manual dose", "Manuelle Dosis"), t("reject, queue or ask (Home Assistant then chooses per dose with the option 'lock').", "reject, queue oder ask (Home Assistant wählt dann je Dosis mit der Option „lock“).")),
            "rules": (t("Rules", "Regeln"), t("List of entries with pumps (two numbers) and gap_min; replaces all rules.", "Liste von Einträgen mit pumps (zwei Nummern) und gap_min; ersetzt alle Regeln."))}),
  "get_history": (t("Get history", "Historie abrufen"), t("Returns the history events of the device (or of one pump).", "Liefert die Historien-Ereignisse des Geräts (oder einer Pumpe)."),
-          {**DEV_FIELD, "days": (t("Days", "Tage"), t("Period 1–60 days.", "Zeitraum 1–60 Tage.")),
+          {**DEV_FIELD, "days": (t("Days", "Tage"), t("Period 1–90 days.", "Zeitraum 1–90 Tage.")), **DATE_F,
            "kinds": (t("Kinds", "Arten"), t("e.g. dose, skip, alarm.", "z. B. dose, skip, alarm.")),
            "limit": (t("Limit", "Anzahl"), t("At most this many events (1–500).", "Höchstens so viele Ereignisse (1–500).")),
            "offset": (t("Offset", "Versatz"), t("Skip this many events (paging).", "So viele Ereignisse überspringen (Blättern)."))}),
  "get_daily_history": (t("Get daily amounts", "Tagesmengen abrufen"), t("Returns the dosed amount, number of doses and skipped doses per day and pump.", "Liefert dosierte Menge, Anzahl Dosen und übersprungene Dosen pro Tag und Pumpe."),
-          {**DEV_FIELD, "days": (t("Days", "Tage"), t("1–60 days.", "1–60 Tage."))}),
+          {**DEV_FIELD, "days": (t("Days", "Tage"), t("1–90 days.", "1–90 Tage.")), **DATE_F}),
 }
 
 CONFIG = {

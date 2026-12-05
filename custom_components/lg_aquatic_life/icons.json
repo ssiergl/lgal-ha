@@ -31,7 +31,8 @@
           "idle": "mdi:pump-off",
           "dosing": "mdi:pump",
           "priming": "mdi:water-sync",
-          "calibrating": "mdi:beaker-check"
+          "calibrating": "mdi:beaker-check",
+          "draining": "mdi:water-minus"
         }
       },
       "dose_progress": {
@@ -89,6 +90,9 @@
       },
       "heap_free": {
         "default": "mdi:memory"
+      },
+      "since_empty": {
+        "default": "mdi:water-alert-outline"
       }
     },
     "binary_sensor": {
@@ -136,6 +140,12 @@
       },
       "supply_problem": {
         "default": "mdi:power-plug-outline"
+      },
+      "container_empty": {
+        "default": "mdi:water-check-outline",
+        "state": {
+          "on": "mdi:water-off-outline"
+        }
       }
     },
     "number": {
@@ -191,6 +201,9 @@
       },
       "manual_during_lock": {
         "default": "mdi:lock-clock"
+      },
+      "on_empty": {
+        "default": "mdi:water-off-outline"
       }
     },
     "switch": {
@@ -285,6 +298,12 @@
     },
     "get_daily_history": {
       "service": "mdi:chart-bar"
+    },
+    "drain": {
+      "service": "mdi:water-minus"
+    },
+    "preview_boost": {
+      "service": "mdi:rocket-launch-outline"
     }
   }
 }

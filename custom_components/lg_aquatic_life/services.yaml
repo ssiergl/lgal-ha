@@ -22,6 +22,10 @@ dose:
       selector:
         select:
           options: [slow, medium, fast]
+    lock:
+      required: false
+      selector:
+        select: { options: [queue, override] }
 
 stop:
   fields:
@@ -29,7 +33,7 @@ stop:
     pump: *pump
 
 prime:
-  fields:
+  fields: &hold
     device_id: *device
     pump: *pump
     action:
@@ -43,6 +47,9 @@ prime:
       selector:
         number: { min: 0.5, max: 600, step: 0.5, unit_of_measurement: s, mode: box }
     speed: *speed
+
+drain:
+  fields: *hold
 
 calibrate:
   fields:
@@ -156,14 +163,21 @@ start_boost:
       required: true
       selector:
         number: { min: 0.02, max: 10000, step: 0.1, unit_of_measurement: mL, mode: box }
-    days:
+    days: &boost_days
       required: false
       selector:
         number: { min: 1, max: 30, mode: box }
-    doses:
+    doses: &boost_doses
       required: false
       selector:
         number: { min: 1, max: 100, mode: box }
+
+preview_boost:
+  fields:
+    device_id: *device
+    pump: *pump
+    days: *boost_days
+    doses: *boost_doses
 
 stop_boost:
   fields:
@@ -177,7 +191,7 @@ set_lock_rules:
     manual:
       required: false
       selector:
-        select: { options: [reject, queue] }
+        select: { options: [reject, queue, ask] }
     rules:
       required: false
       example: '[{"pumps": [1, 2], "gap_min": 5}]'
@@ -192,14 +206,22 @@ get_history:
       required: false
       default: 1
       selector:
-        number: { min: 1, max: 60, mode: box }
+        number: { min: 1, max: 90, mode: box }
+    from_date: &from_date
+      required: false
+      selector:
+        date:
+    to_date: &to_date
+      required: false
+      selector:
+        date:
     kinds:
       required: false
       selector:
         select:
           multiple: true
           custom_value: true
-          options: [dose, skip, prime, calib_run, container, calibration, tube, alarm, alarm_end, boost, mode, schedule, settings, locks, system]
+          options: [dose, skip, prime, drain, calib_run, container, calibration, tube, alarm, alarm_end, boost, mode, schedule, settings, locks, system]
     limit:
       required: false
       default: 100
@@ -219,4 +241,6 @@ get_daily_history:
       required: false
       default: 14
       selector:
-        number: { min: 1, max: 60, mode: box }
+        number: { min: 1, max: 90, mode: box }
+    from_date: *from_date
+    to_date: *to_date

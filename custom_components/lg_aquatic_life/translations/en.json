@@ -69,6 +69,9 @@
       "container_level": {
         "name": "Container level"
       },
+      "since_empty": {
+        "name": "Since empty"
+      },
       "remaining_days": {
         "name": "Range"
       },
@@ -93,7 +96,8 @@
           "idle": "Idle",
           "dosing": "Dosing",
           "priming": "Priming",
-          "calibrating": "Calibrating"
+          "calibrating": "Calibrating",
+          "draining": "Emptying"
         }
       },
       "dose_progress": {
@@ -136,10 +140,10 @@
         "name": "Calibrated at"
       },
       "tube_hours": {
-        "name": "Tube operating hours"
+        "name": "Pump tube hours"
       },
       "tube_wear": {
-        "name": "Tube wear"
+        "name": "Pump tube wear"
       },
       "supply_voltage": {
         "name": "Supply voltage"
@@ -169,6 +173,9 @@
       "running": {
         "name": "Running"
       },
+      "container_empty": {
+        "name": "Container empty"
+      },
       "container_low": {
         "name": "Container almost empty"
       },
@@ -185,7 +192,7 @@
         "name": "Calibration due"
       },
       "tube_worn": {
-        "name": "Tube worn"
+        "name": "Pump tube worn"
       },
       "boost_active": {
         "name": "Boost"
@@ -255,6 +262,13 @@
           "fast": "Fast"
         }
       },
+      "on_empty": {
+        "name": "When the container is empty",
+        "state": {
+          "continue": "Keep dosing",
+          "pause": "Pause"
+        }
+      },
       "direction": {
         "name": "Direction",
         "state": {
@@ -274,7 +288,8 @@
         "name": "Manual dose during lock time",
         "state": {
           "reject": "Reject",
-          "queue": "Wait"
+          "queue": "Wait",
+          "ask": "Ask"
         }
       }
     },
@@ -310,7 +325,7 @@
         "name": "Container refilled"
       },
       "tube_replaced": {
-        "name": "Tube replaced"
+        "name": "Pump tube replaced"
       },
       "boost_stop": {
         "name": "End boost"
@@ -334,10 +349,11 @@
               "dose": "Dose",
               "skip": "Dose skipped",
               "prime": "Priming",
+              "drain": "Tube emptied",
               "calib_run": "Calibration run",
               "container": "Container",
               "calibration": "Calibration applied",
-              "tube": "Tube",
+              "tube": "Pump tube",
               "alarm": "Alarm",
               "alarm_end": "Alarm ended",
               "boost": "Boost",
@@ -424,13 +440,16 @@
       "message": "The pump is set to manual only."
     },
     "err_locked": {
-      "message": "The pumps are locked (firmware update running)."
+      "message": "The pumps are locked (firmware update or restart running)."
     },
     "err_supply_missing": {
       "message": "No 24 V supply."
     },
     "err_supply_low": {
       "message": "The 24 V supply is too low."
+    },
+    "err_container_empty": {
+      "message": "The container is empty and the pump pauses then. Refill it first."
     },
     "err_daily_limit": {
       "message": "The daily limit would be exceeded."
@@ -456,8 +475,14 @@
     "err_not_priming": {
       "message": "The pump is not priming."
     },
+    "err_not_draining": {
+      "message": "Emptying the tube has already stopped."
+    },
     "err_collision_lock": {
-      "message": "A lock time to another pump is running; possible from {retry}."
+      "message": "A lock time to pump {pump} is running; possible from {retry}."
+    },
+    "err_collision_lock_ask": {
+      "message": "A lock time to pump {pump} is running until {retry}. Choose with the option 'lock': queue (dose after it) or override (dose anyway)."
     },
     "err_queue_full": {
       "message": "A dose is already waiting for the lock time to end."
@@ -479,6 +504,18 @@
     },
     "err_duplicate_time": {
       "message": "A time appears twice: {message}"
+    },
+    "err_too_many_slots": {
+      "message": "Too many doses per day."
+    },
+    "err_invalid_kind": {
+      "message": "Invalid kind of schedule."
+    },
+    "err_invalid_time": {
+      "message": "Invalid time: {message}"
+    },
+    "err_invalid_catch_up": {
+      "message": "The catch-up window must be 1 to 1440 minutes."
     },
     "err_invalid_count": {
       "message": "Invalid number of doses (1–96)."
@@ -518,6 +555,9 @@
     },
     "err_storage_error": {
       "message": "The device could not save."
+    },
+    "err_internal_error": {
+      "message": "Internal error of the device."
     }
   },
   "services": {
@@ -540,6 +580,10 @@
         "speed": {
           "name": "Speed",
           "description": "Speed tier; default: the pump's setting."
+        },
+        "lock": {
+          "name": "During a lock time",
+          "description": "Only when the doser is set to ask: queue (dose when the lock time ends) or override (dose anyway)."
         }
       }
     },
@@ -560,6 +604,32 @@
     "prime": {
       "name": "Prime",
       "description": "Fills the tube. With a duration it primes for that long; without one it primes while 'beat' keeps coming (hold to run).",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "A pump, or the doser (then set the pump number)."
+        },
+        "pump": {
+          "name": "Pump",
+          "description": "Pump number 1–5, only when the doser itself is selected."
+        },
+        "action": {
+          "name": "Action",
+          "description": "start, beat (keep running) or stop."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Seconds (the device stops at its own maximum)."
+        },
+        "speed": {
+          "name": "Speed",
+          "description": "Speed tier; default: the pump's setting."
+        }
+      }
+    },
+    "drain": {
+      "name": "Empty the tube",
+      "description": "Runs the pump backwards and pumps the tube back into the container. With a duration for that long; without one while 'beat' keeps coming (hold to run).",
       "fields": {
         "device_id": {
           "name": "Device",
@@ -646,8 +716,8 @@
       }
     },
     "set_tube_hours": {
-      "name": "Set tube hours",
-      "description": "Sets the tube operating hours; 0 = new tube (calibrate again afterwards).",
+      "name": "Set pump tube hours",
+      "description": "Sets the operating hours of the pump tube; 0 = new pump tube (fill the tube and calibrate again afterwards).",
       "fields": {
         "device_id": {
           "name": "Device",
@@ -755,6 +825,28 @@
         }
       }
     },
+    "preview_boost": {
+      "name": "Preview boost",
+      "description": "Returns what a boost started now would cover: the number of scheduled doses in the period and its end.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "A pump, or the doser (then set the pump number)."
+        },
+        "pump": {
+          "name": "Pump",
+          "description": "Pump number 1–5, only when the doser itself is selected."
+        },
+        "days": {
+          "name": "Days",
+          "description": "Over 1–30 days."
+        },
+        "doses": {
+          "name": "Doses",
+          "description": "Over the next 1–100 doses."
+        }
+      }
+    },
     "stop_boost": {
       "name": "End boost",
       "description": "Ends a running boost.",
@@ -783,7 +875,7 @@
         },
         "manual": {
           "name": "Manual dose",
-          "description": "reject or queue."
+          "description": "reject, queue or ask (Home Assistant then chooses per dose with the option 'lock')."
         },
         "rules": {
           "name": "Rules",
@@ -805,7 +897,15 @@
         },
         "days": {
           "name": "Days",
-          "description": "Period 1–60 days."
+          "description": "Period 1–90 days."
+        },
+        "from_date": {
+          "name": "From",
+          "description": "First day of a period (together with To; replaces Days)."
+        },
+        "to_date": {
+          "name": "To",
+          "description": "Last day of the period (at most 90 days)."
         },
         "kinds": {
           "name": "Kinds",
@@ -835,7 +935,15 @@
         },
         "days": {
           "name": "Days",
-          "description": "1–60 days."
+          "description": "1–90 days."
+        },
+        "from_date": {
+          "name": "From",
+          "description": "First day of a period (together with To; replaces Days)."
+        },
+        "to_date": {
+          "name": "To",
+          "description": "Last day of the period (at most 90 days)."
         }
       }
     }

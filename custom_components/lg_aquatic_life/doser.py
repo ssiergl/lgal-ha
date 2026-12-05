@@ -7,6 +7,8 @@ Data sources (see docs/technical.md of the firmware):
 * WebSocket ``/api/v1/ws``: live values (activity, progress, container, today's amount) at once.
 * ``GET /api/v1/pumps`` and ``GET /api/v1/schedule/status`` every 30 s (10 s without WebSocket).
 * ``GET /api/v1/history?from=...`` every 30 s: new events become Home Assistant events.
+* Firmware 0.1.1 added "container empty" (amount since empty, pause at empty), emptying the tube
+  (``drain``), the boost preview, the lock-time policy "ask" and history periods up to 90 days.
 * Schedules, system info, update state, LED and lock rules every 5 minutes and after changes.
 
 Pumps a board does not have, or that are not fitted, get no entities; the fitting can only
@@ -39,6 +41,8 @@ PROJECT = "lgal_doser"
 MODES = ("auto", "manual_only", "disabled")
 TIERS = ("slow", "medium", "fast")  # speed tier 0..2
 LIVE_KEYS = ("trigger", "target_ml", "done_ml", "rpm", "prime_s")
+HOLD_KINDS = ("prime", "drain")  # hold to run: fill the tube, or empty it back into the container
+LOCK_CHOICES = ("queue", "override")  # manual dose during a lock time with the policy "ask"
 
 PRIME_KEEPALIVE_S = 1.5  # priming held from a card stops when no "beat" came for this long
 PRIME_BEAT_S = 0.15  # heartbeat to the device (its dead-man is 500 ms by default)
@@ -46,7 +50,7 @@ PRIME_MAX_S = 600  # the device has its own limit (default 60 s)
 
 HISTORY_PAGE = 200
 PUMP_EVENT_KINDS = (
-    "dose", "skip", "prime", "calib_run", "container", "calibration", "tube",
+    "dose", "skip", "prime", "drain", "calib_run", "container", "calibration", "tube",
     "alarm", "alarm_end", "boost", "mode", "schedule", "settings",
 )
 DEVICE_EVENT_KINDS = ("system", "locks", "alarm", "alarm_end")
@@ -151,7 +155,7 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         if not data.clock_valid or not data.now:
             return
         if self._hist_cursor is None:
-            # start at the current time: the device keeps up to 60 days, which are no news
+            # start at the current time: the device keeps up to 90 days, which are no news
             self._hist_cursor = int(data.now)
             return
         new: list[dict[str, Any]] = []
@@ -224,8 +228,9 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
             container = pump.setdefault("container", {})
             if "remaining_ml" in live:
                 container["remaining_ml"] = live["remaining_ml"]
-            if "percent" in live:
-                container["percent"] = live["percent"]
+            for key in ("percent", "since_empty_ml", "since_empty_doses"):
+                if key in live:
+                    container[key] = live[key]
             if "used_today_ml" in live:
                 pump.setdefault("daily", {})["used_ml"] = live["used_today_ml"]
             if isinstance(live.get("last"), dict):
@@ -291,6 +296,8 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         low_days = container.get("low_days") or 0
         warn_days = container.get("warn_days") or 0
         tracked = bool(container.get("tracked"))
+        remaining = container.get("remaining_ml")
+        empty = tracked and isinstance(remaining, (int, float)) and remaining <= 0
         last_skip = s.get("last_skip") or {}
         today = (self.data.now_local or "")[:10] if self.data else ""
         limit_hit = (
@@ -302,12 +309,19 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         return {
             "driver_fault": active and (p.get("last") or {}).get("result") == "fault",
             "daily_limit": active and limit_hit,
-            "container_low": active and tracked and days is not None and days < low_days,
-            "container_warning": active and tracked and days is not None and days < warn_days,
+            "container_empty": active and empty,
+            # as doser/alarms.cpp: an empty container is also almost empty, also without a schedule
+            # (no range then); a threshold of 0 days switches the condition off
+            "container_low": active and tracked and low_days > 0 and (empty or (days is not None and days < low_days)),
+            "container_warning": active and tracked and warn_days > 0 and (empty or (days is not None and days < warn_days)),
             "tube_worn": active and ((p.get("tube") or {}).get("percent") or 0) >= 100,
             "calibration_due": active
             and bool((p.get("calibration") or {}).get("due") or (p.get("calibration") or {}).get("tube_changed")),
         }
+
+    def paused(self, n: int) -> bool:
+        """The pump pauses because its container is empty and it is set to pause then."""
+        return self.pump_alarms(n)["container_empty"] and (self.pump(n).get("container") or {}).get("on_empty") == "pause"
 
     def device_alarms(self) -> dict[str, Any]:
         """critical / warning of the device plus the condition codes (like the MQTT state)."""
@@ -336,6 +350,9 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
             if a["daily_limit"]:
                 critical = True
                 conditions.append(f"pump{n}_daily_limit")
+            if a["container_empty"]:
+                critical = True
+                conditions.append(f"pump{n}_container_empty")
             if a["container_low"]:
                 warning = True
                 conditions.append(f"pump{n}_container_low")
@@ -346,8 +363,9 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
 
     # -- commands ------------------------------------------------------------------------
 
-    async def async_dose(self, n: int, ml: float, tier: int | None = None) -> dict[str, Any]:
-        return await self.async_command(self.api.post("/api/v1/pumps/dose", pump=n, ml=float(ml), tier=tier))
+    async def async_dose(self, n: int, ml: float, tier: int | None = None, lock: str | None = None) -> dict[str, Any]:
+        """A manual dose. ``lock`` (queue or override) answers a lock time when the device's policy is "ask"."""
+        return await self.async_command(self.api.post("/api/v1/pumps/dose", pump=n, ml=float(ml), tier=tier, lock=lock))
 
     async def async_stop(self, n: int = 0) -> None:
         if n:
@@ -396,6 +414,14 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         await self.async_refresh()
         return result
 
+    async def async_boost_preview(self, n: int, days: int | None = None, doses: int | None = None) -> dict[str, Any]:
+        """What a boost started now would cover: the scheduled doses of the period and its end."""
+        result = await self.async_command(self.api.get("/api/v1/pumps/boost", pump=n, days=days, doses=doses), refresh=False)
+        result = dict(result or {})
+        end = utc_dt(result.get("end_utc"))
+        result["end"] = end.isoformat() if end else None
+        return result
+
     async def async_boost(self, n: int, ml: float | None = None, days: int | None = None, doses: int | None = None) -> None:
         if ml is None:
             await self.async_command(self.api.post("/api/v1/pumps/boost", pump=n, action="stop"))
@@ -436,43 +462,49 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
     async def async_history(self, **params: Any) -> dict[str, Any]:
         return await self.async_command(self.api.get("/api/v1/history", **params), refresh=False)
 
-    async def async_daily(self, days: int) -> dict[str, Any]:
-        return await self.async_command(self.api.get("/api/v1/history/daily", days=days), refresh=False)
+    async def async_daily(self, days: int | None = None, from_date: str | None = None, to_date: str | None = None) -> dict[str, Any]:
+        return await self.async_command(
+            self.api.get("/api/v1/history/daily", days=days, from_date=from_date, to_date=to_date), refresh=False
+        )
 
-    # -- priming -------------------------------------------------------------------------
+    # -- hold to run: filling (prime) and emptying (drain) the tube ------------------------
 
-    async def async_prime(self, n: int, action: str, duration: float | None = None, tier: int | None = None) -> None:
-        """Hold-to-run priming.
+    async def async_prime(
+        self, n: int, action: str, duration: float | None = None, tier: int | None = None, kind: str = "prime"
+    ) -> None:
+        """Hold-to-run filling (``prime``) or emptying (``drain``) of the tube.
 
-        ``start`` with a ``duration`` primes for that long. ``start`` without one primes while
+        ``start`` with a ``duration`` runs for that long. ``start`` without one runs while
         ``beat`` keeps coming (a card sends it while the button is held) and stops
         ``PRIME_KEEPALIVE_S`` after the last one. ``stop`` ends it at once. The heartbeat to the
-        device runs here, every 150 ms, over the WebSocket or else over REST.
+        device runs here, every 150 ms, over the WebSocket or else over REST. Heartbeat and stop
+        act on their own kind only, as on the device.
         """
         now = time.monotonic()
         current = self._prime.get(n)
         if action == "beat":
-            if current is not None and not current.task.done():
+            if current is not None and current.kind == kind and not current.task.done():
                 current.deadline = max(current.deadline, now + PRIME_KEEPALIVE_S)
             return
         if action == "stop":
-            await self._prime_cancel(n)
-            await self.async_command(self.api.post("/api/v1/pumps/prime", pump=n, action="stop"))
+            if current is not None and current.kind == kind:
+                await self._prime_cancel(n)
+            await self.async_command(self.api.post(f"/api/v1/pumps/{kind}", pump=n, action="stop"))
             return
-        if current is not None and not current.task.done():
+        if current is not None and current.kind == kind and not current.task.done():
             current.deadline = now + (duration if duration else PRIME_KEEPALIVE_S)
             return
-        await self._prime_send(n, "start", tier)  # errors (busy, disabled, ...) go to the caller
-        priming = _Priming(deadline=now + (min(duration, PRIME_MAX_S) if duration else PRIME_KEEPALIVE_S))
+        await self._prime_send(n, "start", tier, kind)  # errors (busy, disabled, ...) go to the caller
+        priming = _Priming(deadline=now + (min(duration, PRIME_MAX_S) if duration else PRIME_KEEPALIVE_S), kind=kind)
         priming.task = self.config_entry.async_create_background_task(
-            self.hass, self._prime_loop(n, priming), f"{DOMAIN} prime {n}"
+            self.hass, self._prime_loop(n, priming), f"{DOMAIN} {kind} {n}"
         )
         self._prime[n] = priming
         self.hass.async_create_task(self.async_request_refresh())
 
-    async def _prime_send(self, n: int, action: str, tier: int | None = None) -> None:
+    async def _prime_send(self, n: int, action: str, tier: int | None = None, kind: str = "prime") -> None:
         if self.ws_connected:
-            msg: dict[str, Any] = {"type": "prime", "pump": n, "action": action}
+            msg: dict[str, Any] = {"type": kind, "pump": n, "action": action}
             if tier is not None:
                 msg["tier"] = tier
             if action == "beat":
@@ -487,26 +519,26 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
                     raise_device_error(str(reply.get("error") or "internal_error"))
                 return
         if action == "start":
-            await self.async_command(self.api.post("/api/v1/pumps/prime", pump=n, action="start", tier=tier), refresh=False)
+            await self.async_command(self.api.post(f"/api/v1/pumps/{kind}", pump=n, action="start", tier=tier), refresh=False)
         else:
-            await self.api.post("/api/v1/pumps/prime", pump=n, action=action)
+            await self.api.post(f"/api/v1/pumps/{kind}", pump=n, action=action)
 
     async def _prime_loop(self, n: int, priming: _Priming) -> None:
         try:
             while time.monotonic() < priming.deadline:
                 await asyncio.sleep(PRIME_BEAT_S)
                 try:
-                    await self._prime_send(n, "beat")
+                    await self._prime_send(n, "beat", kind=priming.kind)
                 except (LgalApiError, LgalConnectionError):
-                    _LOGGER.debug("Priming pump %s: heartbeat failed, stopping", n)
+                    _LOGGER.debug("%s pump %s: heartbeat failed, stopping", priming.kind, n)
                     break
         finally:
             if self._prime.get(n) is priming:
                 self._prime.pop(n, None)
             try:
-                await self._prime_send(n, "stop")
+                await self._prime_send(n, "stop", kind=priming.kind)
             except Exception:  # noqa: BLE001 - the device stops by itself without heartbeat
-                _LOGGER.debug("Priming pump %s: stop not delivered", n, exc_info=True)
+                _LOGGER.debug("%s pump %s: stop not delivered", priming.kind, n, exc_info=True)
             self.hass.async_create_task(self.async_request_refresh())
 
     async def _prime_cancel(self, n: int) -> None:
@@ -528,6 +560,7 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
 class _Priming:
     deadline: float
     task: asyncio.Task | None = None
+    kind: str = "prime"  # or "drain"
 
 
 def _event_key(event: dict[str, Any]) -> tuple:

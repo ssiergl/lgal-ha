@@ -237,14 +237,16 @@ ERROR_KEYS = {
     "pump_busy", "pump_disabled", "pump_not_fitted", "pump_manual_only", "locked",
     "supply_missing", "supply_low", "daily_limit", "time_invalid", "driver_unavailable",
     "dose_too_small", "dose_too_large", "measured_out_of_range", "no_calibration_run",
-    "not_priming", "collision_lock", "queue_full", "no_steps", "speed_out_of_range",
+    "not_priming", "not_draining", "collision_lock", "queue_full", "no_steps", "speed_out_of_range",
+    "container_empty",
     # schedules
     "conflict", "exceeds_daily_limit", "off_grid", "duplicate_time", "invalid_count",
     "invalid_range", "slots_too_dense", "invalid_days", "no_slots", "invalid_lock",
+    "too_many_slots", "invalid_kind", "invalid_time", "invalid_catch_up",
     # firmware update
     "pump_running", "ota_in_progress", "no_source", "no_update",
     # general
-    "invalid_param", "setup_required", "storage_error",
+    "invalid_param", "setup_required", "storage_error", "internal_error",
 }
 
 
@@ -252,8 +254,12 @@ def api_error_to_ha(err: LgalApiError) -> HomeAssistantError:
     """A device error as a translated Home Assistant error."""
     detail = err.data or {}
     placeholders = {"code": err.code, "message": err.message}
+    key = err.code if err.code in ERROR_KEYS else "device_error"
     if err.code == "collision_lock":
-        placeholders["retry"] = str(detail.get("retry_local") or "-")
+        placeholders["retry"] = str(detail.get("retry_local") or "-").replace("T", " ")
+        placeholders["pump"] = str(detail.get("pump") or "-")
+        if detail.get("ask"):  # the device's policy "ask": the caller chooses with lock=queue|override
+            key = "collision_lock_ask"
     if err.code == "conflict":
         parts = []
         for c in detail.get("conflicts") or []:
@@ -267,7 +273,6 @@ def api_error_to_ha(err: LgalApiError) -> HomeAssistantError:
         placeholders["message"] = f"{err.message} ({detail['field']})"
     if "entry" in detail:
         placeholders["message"] = f"{placeholders['message']} [#{detail['entry']}]"
-    key = err.code if err.code in ERROR_KEYS else "device_error"
     cls = ServiceValidationError if err.status == 400 else HomeAssistantError
     return cls(translation_domain=DOMAIN, translation_key=f"err_{key}", translation_placeholders=placeholders)
 

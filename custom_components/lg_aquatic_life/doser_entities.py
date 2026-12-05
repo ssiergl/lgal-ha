@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, time, timezone
 from typing import Any
 
@@ -32,7 +33,8 @@ from .doser import DEVICE_EVENT_KINDS, MODES, PUMP_EVENT_KINDS, TIERS, utc_dt
 
 ML = UnitOfVolume.MILLILITERS
 RESULTS = ["success", "aborted", "fault", "locked", "supply_missing", "supply_low", "heartbeat_lost", "max_duration"]
-ACTIVITIES = ["idle", "dosing", "priming", "calibrating"]
+ACTIVITIES = ["idle", "dosing", "priming", "calibrating", "draining"]
+ON_EMPTY = ["continue", "pause"]  # what the pump does at an empty container (firmware 0.1.1)
 
 
 # -- small accessors ---------------------------------------------------------------------
@@ -120,7 +122,29 @@ def _container_attrs(c, n: int) -> dict[str, Any]:
         "capacity_ml": container.get("capacity_ml"),
         "warn_days": container.get("warn_days"),
         "low_days": container.get("low_days"),
+        "on_empty": container.get("on_empty"),
+        "since_empty_ml": container.get("since_empty_ml"),
+        "since_empty_doses": container.get("since_empty_doses"),
     }
+
+
+def _range_days(c, n: int) -> int | None:
+    """Range as the device shows it (0.1.1): whole days, rounded down; empty = 0 days.
+
+    The device computes it from the plan's average per day over one period of its day rule (7 days,
+    or N days for "every N days") plus the rest of a running boost. The thresholds compare the
+    exact value, which the attribute ``exact_days`` keeps. Less than a day with some left is 0 here
+    too (a number); the device's web UI (0.1.2) and the cards show it as "< 1 day" from
+    ``exact_days`` and keep "0 days" for an empty container (the binary sensor container_empty).
+    """
+    if _tracked(c, n) and (_container_ml(c, n) or 0) <= 0:
+        return 0
+    days = _s(c, n, "remaining_days")
+    return math.floor(days) if isinstance(days, (int, float)) and days >= 0 else None
+
+
+def _since_empty(c, n: int) -> float | None:
+    return _p(c, n, "container", "since_empty_ml", default=0.0) if _tracked(c, n) else None
 
 
 def _boost(c, n: int) -> dict[str, Any] | None:
@@ -142,6 +166,8 @@ def _schedule_value(c, n: int) -> str | None:
 def _schedule_attrs(c, n: int) -> dict[str, Any]:
     sched = dict(c.schedule(n))
     sched.pop("pump", None)
+    # the plan as the device evaluates it: every_day, day_ml and day_doses of a day it runs
+    sched["plan"] = _s(c, n, "plan")
     return sched
 
 
@@ -225,7 +251,7 @@ SENSORS = (
     LgalSensorDescription(
         key="container_remaining", translation_key="container_remaining", pump=True,
         device_class=SensorDeviceClass.VOLUME_STORAGE, state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=ML, suggested_display_precision=0,
+        native_unit_of_measurement=ML, suggested_display_precision=2,
         value_fn=_container_ml, attrs_fn=_container_attrs,
     ),
     LgalSensorDescription(
@@ -234,10 +260,18 @@ SENSORS = (
         suggested_display_precision=0, value_fn=_container_pct,
     ),
     LgalSensorDescription(
+        # dosed (or skipped while paused) since the container was empty, 0 after refilling
+        key="since_empty", translation_key="since_empty", pump=True,
+        native_unit_of_measurement=ML, state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=2,
+        value_fn=_since_empty,
+        attrs_fn=lambda c, n: {"doses": _p(c, n, "container", "since_empty_doses"), "on_empty": _p(c, n, "container", "on_empty")},
+    ),
+    LgalSensorDescription(
         key="remaining_days", translation_key="remaining_days", pump=True,
         device_class=SensorDeviceClass.DURATION, native_unit_of_measurement=UnitOfTime.DAYS,
-        state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=1,
-        value_fn=lambda c, n: _s(c, n, "remaining_days"),
+        state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=0,
+        value_fn=_range_days,
+        attrs_fn=lambda c, n: {"exact_days": _s(c, n, "remaining_days")},
     ),
     LgalSensorDescription(
         key="dosed_today", translation_key="dosed_today", pump=True,
@@ -270,7 +304,7 @@ SENSORS = (
         key="activity", translation_key="activity", pump=True,
         device_class=SensorDeviceClass.ENUM, options=ACTIVITIES,
         value_fn=lambda c, n: _p(c, n, "activity") if _p(c, n, "activity") in ACTIVITIES else None,
-        attrs_fn=_activity_attrs,
+        attrs_fn=lambda c, n: _activity_attrs(c, n) | {"paused": c.paused(n)},
     ),
     LgalSensorDescription(
         key="dose_progress", translation_key="dose_progress", pump=True,
@@ -386,6 +420,11 @@ BINARY_SENSORS = (
         value_fn=lambda c, n: _p(c, n, "activity", default="idle") != "idle",
     ),
     LgalBinarySensorDescription(
+        key="container_empty", translation_key="container_empty", pump=True, device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=lambda c, n: c.pump_alarms(n)["container_empty"],
+        attrs_fn=lambda c, n: {"paused": c.paused(n), "since_empty_ml": _p(c, n, "container", "since_empty_ml")},
+    ),
+    LgalBinarySensorDescription(
         key="container_low", translation_key="container_low", pump=True, device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda c, n: c.pump_alarms(n)["container_low"],
     ),
@@ -468,12 +507,12 @@ NUMBERS = (
     ),
     LgalNumberDescription(
         key="container_capacity", translation_key="container_capacity", pump=True, entity_category=EntityCategory.CONFIG,
-        native_min_value=0, native_max_value=100000, native_step=1, mode=NumberMode.BOX, native_unit_of_measurement=ML,
+        native_min_value=0, native_max_value=100000, native_step=0.01, mode=NumberMode.BOX, native_unit_of_measurement=ML,
         value_fn=lambda c, n: _p(c, n, "container", "capacity_ml"), set_fn=_set_capacity,
     ),
     LgalNumberDescription(
         key="container_content", translation_key="container_content", pump=True,
-        native_min_value=0, native_max_value=100000, native_step=1, mode=NumberMode.BOX, native_unit_of_measurement=ML,
+        native_min_value=0, native_max_value=100000, native_step=0.01, mode=NumberMode.BOX, native_unit_of_measurement=ML,
         available_fn=_tracked, value_fn=_container_ml,
         max_fn=lambda c, n: _p(c, n, "container", "capacity_ml") or 100000,
         set_fn=lambda c, n, v: c.async_container(n, remaining_ml=float(v)),
@@ -531,6 +570,12 @@ SELECTS = (
         attrs_fn=lambda c, n: {"tiers": _p(c, n, "speed", "tiers")},
     ),
     LgalSelectDescription(
+        key="on_empty", translation_key="on_empty", pump=True, options=ON_EMPTY, entity_category=EntityCategory.CONFIG,
+        exists_fn=lambda c, n: _p(c, n, "container", "on_empty") is not None,  # firmware 0.1.1 and newer
+        value_fn=lambda c, n: _p(c, n, "container", "on_empty"),
+        set_fn=lambda c, n, v: c.async_settings(n, on_empty=v),
+    ),
+    LgalSelectDescription(
         key="direction", translation_key="direction", pump=True, options=["cw", "ccw"],
         entity_category=EntityCategory.CONFIG, entity_registry_enabled_default=False,
         value_fn=lambda c, n: _p(c, n, "direction"), set_fn=lambda c, n, v: c.async_settings(n, direction=v),
@@ -541,7 +586,7 @@ SELECTS = (
         value_fn=_retract_option, set_fn=_set_retract,
     ),
     LgalSelectDescription(
-        key="manual_during_lock", translation_key="manual_during_lock", options=["reject", "queue"],
+        key="manual_during_lock", translation_key="manual_during_lock", options=["reject", "queue", "ask"],
         entity_category=EntityCategory.CONFIG,
         exists_fn=lambda c, _n: c.data.locks is not None,
         value_fn=lambda c, _n: (c.data.locks or {}).get("manual"),

@@ -167,10 +167,26 @@ async def test_dose_button_uses_amount(hass: HomeAssistant, mock_device: str) ->
 async def test_device_errors_are_translated(hass: HomeAssistant, mock_device: str) -> None:
     entry = await _setup(hass, mock_device)
     coordinator = entry.runtime_data.coordinator
-    # the mock answers 13 ml with a lock time collision
+    pump1, pump2 = coordinator.pump_device_ids[1], coordinator.pump_device_ids[2]
+    # a lock time between pumps 1 and 2: while pump 2 doses, pump 1 is refused with the pump
+    await hass.services.async_call(
+        DOMAIN, "set_lock_rules",
+        {"device_id": coordinator.controller_device_id, "manual": "reject", "rules": [{"pumps": [1, 2], "gap_min": 1}]},
+        blocking=True,
+    )
+    await hass.services.async_call(DOMAIN, "dose", {"device_id": pump2, "amount": 5}, blocking=True)
     with pytest.raises(HomeAssistantError) as err:
-        await hass.services.async_call(DOMAIN, "dose", {"device_id": coordinator.pump_device_ids[1], "amount": 13}, blocking=True)
+        await hass.services.async_call(DOMAIN, "dose", {"device_id": pump1, "amount": 1}, blocking=True)
     assert err.value.translation_key == "err_collision_lock"
+    assert err.value.translation_placeholders["pump"] == "2"
+    # the policy "ask" (firmware 0.1.1): refused with the choice, then dosed over the lock time
+    await hass.services.async_call(DOMAIN, "set_lock_rules", {"device_id": coordinator.controller_device_id, "manual": "ask"}, blocking=True)
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "dose", {"device_id": pump1, "amount": 1}, blocking=True)
+    assert err.value.translation_key == "err_collision_lock_ask"
+    await hass.services.async_call(DOMAIN, "dose", {"device_id": pump1, "amount": 1, "lock": "override"}, blocking=True)
+    assert (await _get(mock_device, "/api/v1/pumps"))["pumps"][0]["activity"] == "dosing"
+    await hass.services.async_call(DOMAIN, "stop", {"device_id": coordinator.controller_device_id}, blocking=True)
     # a pump number on a pump device is not needed, on the doser it is
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "dose", {"device_id": coordinator.controller_device_id, "amount": 1}, blocking=True)
@@ -249,6 +265,68 @@ async def test_prime_with_duration_and_hold(hass: HomeAssistant, mock_device: st
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_container_empty_pause_and_since_empty(hass: HomeAssistant, mock_device: str) -> None:
+    entry = await _setup(hass, mock_device)
+    coordinator = entry.runtime_data.coordinator
+    pump4 = coordinator.pump_device_ids[3]  # the mock's pump 4 is off
+    await hass.services.async_call(DOMAIN, "set_container", {"device_id": pump4, "capacity": 500, "remaining": 0}, blocking=True)
+    await hass.services.async_call(DOMAIN, "dose", {"device_id": pump4, "amount": 0.3}, blocking=True)
+
+    async def since_empty():
+        await coordinator.async_refresh()
+        return (coordinator.pump(3).get("container") or {}).get("since_empty_ml", 0) > 0
+
+    assert await _wait_for(since_empty, 8)
+    await hass.async_block_till_done()
+    # the new alarm: critical, together with "almost empty"; the range counts as 0 days
+    assert hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_p3_container_empty")).state == "on"
+    assert hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_p3_container_low")).state == "on"
+    alarm = hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_alarm"))
+    assert alarm.state == "on" and "pump3_container_empty" in alarm.attributes["conditions"]
+    assert float(hass.states.get(_eid(hass, "sensor", f"{MAC}_p3_since_empty")).state) > 0
+    assert hass.states.get(_eid(hass, "sensor", f"{MAC}_p3_remaining_days")).state in ("0", "unknown")
+    # pause at an empty container: every dose is refused until it is refilled
+    await hass.services.async_call("select", "select_option", {"entity_id": _eid(hass, "select", f"{MAC}_p3_on_empty"), "option": "pause"}, blocking=True)
+    await _wait_for(lambda: _idle(mock_device, 3), 8)
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "dose", {"device_id": pump4, "amount": 0.3}, blocking=True)
+    assert err.value.translation_key == "err_container_empty"
+    await hass.services.async_call(DOMAIN, "refill", {"device_id": pump4}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_p3_container_empty")).state == "off"
+    assert float(hass.states.get(_eid(hass, "sensor", f"{MAC}_p3_since_empty")).state) == 0
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_drain_and_boost_preview(hass: HomeAssistant, mock_device: str) -> None:
+    entry = await _setup(hass, mock_device)
+    coordinator = entry.runtime_data.coordinator
+    assert await _wait_for(lambda: _true(coordinator.ws_connected))
+    pump2 = coordinator.pump_device_ids[2]
+    await hass.services.async_call(DOMAIN, "drain", {"device_id": pump2, "duration": 1.0}, blocking=True)
+    assert (await _get(mock_device, "/api/v1/pumps"))["pumps"][1]["activity"] == "draining"
+    assert await _wait_for(lambda: _idle(mock_device, 2), 5)
+    # the boost preview counts the scheduled doses of the period
+    pump5 = coordinator.pump_device_ids[5]
+    await hass.services.async_call(
+        DOMAIN, "set_schedule",
+        {"device_id": pump5, "kind": "spread", "amount": 3, "doses": 3, "start": "08:00", "end": "20:00", "days": "daily"},
+        blocking=True,
+    )
+    preview = await hass.services.async_call(
+        DOMAIN, "preview_boost", {"device_id": pump5, "days": 2}, blocking=True, return_response=True
+    )
+    assert preview["doses"] >= 5 and preview["end"]
+    await hass.async_block_till_done()
+    plan = hass.states.get(_eid(hass, "sensor", f"{MAC}_p5_schedule")).attributes["plan"]
+    assert plan["every_day"] is True and plan["day_doses"] == 3
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def _idle(host: str, n: int) -> bool:
+    return (await _get(host, "/api/v1/pumps"))["pumps"][n - 1]["activity"] == "idle"
+
+
 async def test_calibration(hass: HomeAssistant, mock_device: str) -> None:
     entry = await _setup(hass, mock_device)
     pump1 = entry.runtime_data.coordinator.pump_device_ids[1]
@@ -282,6 +360,13 @@ async def test_history_events(hass: HomeAssistant, mock_device: str) -> None:
         DOMAIN, "get_daily_history", {"device_id": coordinator.controller_device_id, "days": 7}, blocking=True, return_response=True
     )
     assert len(daily["days"]) == 7 and daily["pumps"]
+    # a period of calendar days, up to 90 days back (firmware 0.1.1)
+    daily = await hass.services.async_call(
+        DOMAIN, "get_daily_history",
+        {"device_id": coordinator.controller_device_id, "from_date": "2026-11-01", "to_date": "2026-11-30"},
+        blocking=True, return_response=True,
+    )
+    assert len(daily["days"]) == 30
     history = await hass.services.async_call(
         DOMAIN, "get_history", {"device_id": coordinator.pump_device_ids[3], "kinds": ["dose"]}, blocking=True, return_response=True
     )

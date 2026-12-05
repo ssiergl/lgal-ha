@@ -69,6 +69,9 @@
       "container_level": {
         "name": "Füllstand"
       },
+      "since_empty": {
+        "name": "Seit leer"
+      },
       "remaining_days": {
         "name": "Reichweite"
       },
@@ -93,7 +96,8 @@
           "idle": "Bereit",
           "dosing": "Dosiert",
           "priming": "Ansaugen",
-          "calibrating": "Kalibriert"
+          "calibrating": "Kalibriert",
+          "draining": "Leert"
         }
       },
       "dose_progress": {
@@ -136,10 +140,10 @@
         "name": "Kalibriert am"
       },
       "tube_hours": {
-        "name": "Schlauch-Betriebsstunden"
+        "name": "Pumpenschlauch-Betriebsstunden"
       },
       "tube_wear": {
-        "name": "Schlauchverschleiß"
+        "name": "Pumpenschlauch-Verschleiß"
       },
       "supply_voltage": {
         "name": "Versorgungsspannung"
@@ -169,6 +173,9 @@
       "running": {
         "name": "Läuft"
       },
+      "container_empty": {
+        "name": "Behälter leer"
+      },
       "container_low": {
         "name": "Behälter fast leer"
       },
@@ -185,7 +192,7 @@
         "name": "Kalibrierung fällig"
       },
       "tube_worn": {
-        "name": "Schlauch verschlissen"
+        "name": "Pumpenschlauch verschlissen"
       },
       "boost_active": {
         "name": "Boost"
@@ -255,6 +262,13 @@
           "fast": "Schnell"
         }
       },
+      "on_empty": {
+        "name": "Bei leerem Behälter",
+        "state": {
+          "continue": "Weiter dosieren",
+          "pause": "Pausieren"
+        }
+      },
       "direction": {
         "name": "Drehrichtung",
         "state": {
@@ -274,7 +288,8 @@
         "name": "Manuelle Dosis in Sperrzeit",
         "state": {
           "reject": "Ablehnen",
-          "queue": "Warten"
+          "queue": "Warten",
+          "ask": "Nachfragen"
         }
       }
     },
@@ -310,7 +325,7 @@
         "name": "Behälter aufgefüllt"
       },
       "tube_replaced": {
-        "name": "Schlauch gewechselt"
+        "name": "Pumpenschlauch getauscht"
       },
       "boost_stop": {
         "name": "Boost beenden"
@@ -334,10 +349,11 @@
               "dose": "Dosierung",
               "skip": "Dosis übersprungen",
               "prime": "Ansaugen",
+              "drain": "Schlauch geleert",
               "calib_run": "Kalibrierlauf",
               "container": "Behälter",
               "calibration": "Kalibrierung übernommen",
-              "tube": "Schlauch",
+              "tube": "Pumpenschlauch",
               "alarm": "Alarm",
               "alarm_end": "Alarm beendet",
               "boost": "Boost",
@@ -424,13 +440,16 @@
       "message": "Die Pumpe steht auf „Nur manuell“."
     },
     "err_locked": {
-      "message": "Die Pumpen sind gesperrt (Firmware-Update läuft)."
+      "message": "Die Pumpen sind gesperrt (Firmware-Update oder Neustart läuft)."
     },
     "err_supply_missing": {
       "message": "Keine 24-V-Versorgung."
     },
     "err_supply_low": {
       "message": "Die 24-V-Versorgung ist zu niedrig."
+    },
+    "err_container_empty": {
+      "message": "Der Behälter ist leer und die Pumpe pausiert dann. Erst auffüllen."
     },
     "err_daily_limit": {
       "message": "Das Tageslimit würde überschritten."
@@ -456,8 +475,14 @@
     "err_not_priming": {
       "message": "Die Pumpe saugt gerade nicht an."
     },
+    "err_not_draining": {
+      "message": "Das Leeren des Schlauchs ist bereits beendet."
+    },
     "err_collision_lock": {
-      "message": "Eine Sperrzeit zu einer anderen Pumpe läuft; möglich ab {retry}."
+      "message": "Eine Sperrzeit zu Pumpe {pump} läuft; möglich ab {retry}."
+    },
+    "err_collision_lock_ask": {
+      "message": "Eine Sperrzeit zu Pumpe {pump} läuft bis {retry}. Wähle mit der Option „lock“: queue (danach dosieren) oder override (trotzdem dosieren)."
     },
     "err_queue_full": {
       "message": "Eine Dosis wartet bereits auf das Ende der Sperrzeit."
@@ -479,6 +504,18 @@
     },
     "err_duplicate_time": {
       "message": "Eine Zeit kommt doppelt vor: {message}"
+    },
+    "err_too_many_slots": {
+      "message": "Zu viele Dosen pro Tag."
+    },
+    "err_invalid_kind": {
+      "message": "Ungültige Art von Zeitplan."
+    },
+    "err_invalid_time": {
+      "message": "Ungültige Uhrzeit: {message}"
+    },
+    "err_invalid_catch_up": {
+      "message": "Das Nachholfenster muss 1 bis 1440 Minuten lang sein."
     },
     "err_invalid_count": {
       "message": "Ungültige Anzahl Dosen (1–96)."
@@ -518,6 +555,9 @@
     },
     "err_storage_error": {
       "message": "Das Gerät konnte nicht speichern."
+    },
+    "err_internal_error": {
+      "message": "Interner Fehler des Geräts."
     }
   },
   "services": {
@@ -540,6 +580,10 @@
         "speed": {
           "name": "Geschwindigkeit",
           "description": "Geschwindigkeitsstufe; Standard: Einstellung der Pumpe."
+        },
+        "lock": {
+          "name": "Während einer Sperrzeit",
+          "description": "Nur wenn der Doser auf „Nachfragen“ steht: queue (nach der Sperrzeit dosieren) oder override (trotzdem dosieren)."
         }
       }
     },
@@ -560,6 +604,32 @@
     "prime": {
       "name": "Ansaugen",
       "description": "Füllt den Schlauch. Mit Dauer saugt sie so lange an; ohne Dauer, solange 'beat' kommt (gedrückt halten).",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Eine Pumpe oder der Doser (dann die Pumpennummer angeben)."
+        },
+        "pump": {
+          "name": "Pumpe",
+          "description": "Pumpennummer 1–5, nur wenn der Doser selbst gewählt ist."
+        },
+        "action": {
+          "name": "Aktion",
+          "description": "start, beat (weiterlaufen) oder stop."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Sekunden (das Gerät stoppt bei seinem eigenen Maximum)."
+        },
+        "speed": {
+          "name": "Geschwindigkeit",
+          "description": "Geschwindigkeitsstufe; Standard: Einstellung der Pumpe."
+        }
+      }
+    },
+    "drain": {
+      "name": "Schlauch leeren",
+      "description": "Lässt die Pumpe rückwärts laufen und pumpt den Schlauch zurück in den Behälter. Mit Dauer so lange; ohne Dauer, solange 'beat' kommt (gedrückt halten).",
       "fields": {
         "device_id": {
           "name": "Gerät",
@@ -646,8 +716,8 @@
       }
     },
     "set_tube_hours": {
-      "name": "Schlauchstunden setzen",
-      "description": "Setzt die Schlauch-Betriebsstunden; 0 = neuer Schlauch (danach neu kalibrieren).",
+      "name": "Pumpenschlauch-Stunden setzen",
+      "description": "Setzt die Betriebsstunden des Pumpenschlauchs; 0 = neuer Pumpenschlauch (danach Schlauch füllen und neu kalibrieren).",
       "fields": {
         "device_id": {
           "name": "Gerät",
@@ -755,6 +825,28 @@
         }
       }
     },
+    "preview_boost": {
+      "name": "Boost-Vorschau",
+      "description": "Liefert, was ein jetzt gestarteter Boost abdeckt: die Anzahl geplanter Dosen im Zeitraum und sein Ende.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Eine Pumpe oder der Doser (dann die Pumpennummer angeben)."
+        },
+        "pump": {
+          "name": "Pumpe",
+          "description": "Pumpennummer 1–5, nur wenn der Doser selbst gewählt ist."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Über 1–30 Tage."
+        },
+        "doses": {
+          "name": "Dosen",
+          "description": "Über die nächsten 1–100 Dosen."
+        }
+      }
+    },
     "stop_boost": {
       "name": "Boost beenden",
       "description": "Beendet einen laufenden Boost.",
@@ -783,7 +875,7 @@
         },
         "manual": {
           "name": "Manuelle Dosis",
-          "description": "reject oder queue."
+          "description": "reject, queue oder ask (Home Assistant wählt dann je Dosis mit der Option „lock“)."
         },
         "rules": {
           "name": "Regeln",
@@ -805,7 +897,15 @@
         },
         "days": {
           "name": "Tage",
-          "description": "Zeitraum 1–60 Tage."
+          "description": "Zeitraum 1–90 Tage."
+        },
+        "from_date": {
+          "name": "Von",
+          "description": "Erster Tag eines Zeitraums (zusammen mit Bis; ersetzt Tage)."
+        },
+        "to_date": {
+          "name": "Bis",
+          "description": "Letzter Tag des Zeitraums (höchstens 90 Tage)."
         },
         "kinds": {
           "name": "Arten",
@@ -835,7 +935,15 @@
         },
         "days": {
           "name": "Tage",
-          "description": "1–60 Tage."
+          "description": "1–90 Tage."
+        },
+        "from_date": {
+          "name": "Von",
+          "description": "Erster Tag eines Zeitraums (zusammen mit Bis; ersetzt Tage)."
+        },
+        "to_date": {
+          "name": "Bis",
+          "description": "Letzter Tag des Zeitraums (höchstens 90 Tage)."
         }
       }
     }

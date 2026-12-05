@@ -11,10 +11,13 @@ on the network are found by themselves (mDNS); you only paste an API key.
 The first device type is the **LGAL Doser** (1 to 5 pump heads, firmware `lgal_doser`). The integration
 is built for more device types: each one is a small module (see [Adding a device type](#adding-a-device-type)).
 
-Three dashboard cards come with it: an overview of all pumps with a control dialog, a schedule
-editor and a history chart. They are registered as dashboard resources by the integration itself.
+Dashboard cards come with it (an overview of all pumps, one card per task of a pump, the device and a
+history chart) plus a **dashboard template** that builds an overview and a page per pump by itself.
+They are registered as dashboard resources by the integration itself.
 
-Requires **Home Assistant 2026.10** or newer (pumps are child devices of the doser).
+Requires **Home Assistant 2026.10** or newer (pumps are child devices of the doser). Firmware 0.1.1 or
+newer brings the empty-container features (alarm, pause, amount since empty), draining, the boost
+preview and the lock policy "ask"; with older firmware those entities and options are left out.
 
 ## Contents
 
@@ -75,24 +78,26 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 
 | Entity | Type | Notes |
 |---|---|---|
-| Container content, Container level, Range | sensors | ml, %, days; only when the container is tracked |
+| Container content, Container level, Range | sensors | ml (2 decimals), %, whole days rounded down (0 = empty; `exact_days` as attribute); only when the container is tracked |
+| Since empty | sensor | ml dosed (or skipped while paused) since the container was empty, 0 after refilling; doses as attribute (the device counts up to 255) |
 | Dosed today, Planned today, Total dosed | sensors | ml |
 | Next dose, Next dose amount | sensors | time stamp and ml (incl. boost share) |
-| Activity, Dose progress | sensors | idle / dosing / priming / calibrating, live via WebSocket |
+| Activity, Dose progress | sensors | idle / dosing / priming / draining / calibrating, live via WebSocket; `paused` while an empty container pauses the pump |
 | Last result, Last dose | sensors | result of the last run (done, stopped, driver fault, locked, …) |
 | Skipped today | sensor | with the reason of the last skip |
 | Boost remaining | sensor | ml, with the boost details as attributes |
 | Schedule | sensor | none / spread / times; the whole plan and today's doses as attributes |
 | Calibration, Calibrated at | sensors | ml per revolution |
-| Tube operating hours, Tube wear | sensors | |
-| Running, Container almost empty, Container running low, Driver fault, Daily limit reached, Calibration due, Tube worn, Boost, Calibration waiting for measurement | binary sensors | |
+| Pump tube operating hours, Pump tube wear | sensors | the worn tube in the pump head |
+| Running, Container empty, Container almost empty, Container running low, Driver fault, Daily limit reached, Calibration due, Pump tube worn, Boost, Calibration waiting for measurement | binary sensors | *Container empty* is a critical alarm (red LED) at 0 ml, together with *almost empty*; both end with a refill |
 | Mode | select | automatic / manual only / off |
 | Schedule | switch | automatic ↔ manual only |
 | Speed, Direction, Retract | selects | direction and retract disabled by default |
+| When the container is empty | select | keep dosing (default) or pause until it is refilled |
 | Daily limit, Container size, Container content, Container warning (days), Container alarm (days), Calibration reminder, Anti-drip retract | numbers | configuration |
 | Dose amount | number | kept in Home Assistant; used by the *Dose* button |
 | Name | text | up to 23 bytes |
-| Dose, Stop, Container refilled, Tube replaced, End boost | buttons | |
+| Dose, Stop, Container refilled, Pump tube replaced, End boost | buttons | |
 | Events | event | everything the device records for this pump (see [Events](#events)) |
 
 ### Per doser
@@ -103,7 +108,7 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 | Clock, 24 V supply, Live connection | binary sensors | |
 | Supply voltage | sensor | board v1.1 only |
 | Last start, IP address, Network, Time source, Free memory | sensors | diagnostic |
-| Manual dose during lock time | select | reject / queue |
+| Manual dose during lock time | select | reject / queue / ask (the caller chooses with the dose's `lock` option; the cards ask) |
 | LED night mode, LED night start/end, LED night brightness | switch, times, number | |
 | Stop all, Restart, Check for updates | buttons | |
 | Firmware | update | install a released firmware from Home Assistant, with progress |
@@ -121,18 +126,20 @@ All actions take a `device_id`: a **pump device**, or the **doser** together wit
 
 | Action | What it does |
 |---|---|
-| `lg_aquatic_life.dose` | dose `amount` ml now (optional `speed`) |
+| `lg_aquatic_life.dose` | dose `amount` ml now (optional `speed`; `lock: queue/override` when the doser is set to ask during a lock time) |
 | `lg_aquatic_life.stop` | stop a pump; on the doser without `pump`: stop all |
 | `lg_aquatic_life.prime` | fill the tube: `action: start` with `duration` (s), or hold with `start` + `beat` (every < 1.5 s) + `stop` |
+| `lg_aquatic_life.drain` | empty the tube backwards into the container, the same fields as `prime` (take the tube end out of the aquarium first) |
 | `lg_aquatic_life.calibrate` | `start` (optional `amount` target), then `apply` with the measured `amount`, or `cancel` |
 | `lg_aquatic_life.set_container` | `capacity` alone = a new full container of this size; `remaining` sets the content |
 | `lg_aquatic_life.refill` | container refilled to its capacity |
-| `lg_aquatic_life.set_tube_hours` | tube replaced (`hours: 0`) or set its hours |
+| `lg_aquatic_life.set_tube_hours` | pump tube replaced (`hours: 0`) or set its hours |
 | `lg_aquatic_life.set_schedule` | a plan from fields (`kind`, `amount`, `doses`, `start`, `end`, `times`, `days`, `weekdays`, `every`, `anchor`, `power_loss`, `catch_up_min`) or the device's JSON as `schedule` |
 | `lg_aquatic_life.start_boost` / `stop_boost` | extra `amount` ml over `days` or `doses` |
-| `lg_aquatic_life.set_lock_rules` | lock times between pumps (`rules: [{pumps: [1, 2], gap_min: 5}]`) and `manual: reject/queue` |
-| `lg_aquatic_life.get_history` | events of the device (response) |
-| `lg_aquatic_life.get_daily_history` | dosed ml, doses and skipped doses per day and pump (response) |
+| `lg_aquatic_life.preview_boost` | what a boost over `days` or `doses` started now would cover: number of scheduled doses and its end (response) |
+| `lg_aquatic_life.set_lock_rules` | lock times between pumps (`rules: [{pumps: [1, 2], gap_min: 5}]`) and `manual: reject/queue/ask` |
+| `lg_aquatic_life.get_history` | events of the device, the last `days` (1–90) or `from_date` to `to_date` (response) |
+| `lg_aquatic_life.get_daily_history` | dosed ml, doses and skipped doses per day and pump, the same periods (response) |
 
 Errors of the device come back as readable, translated messages (e.g. "The schedule exceeds the daily
 limit.", "A lock time to another pump is running; possible from 10:05.").
@@ -161,8 +168,8 @@ response_variable: history
 
 ## Events
 
-Everything the device records in its history (doses, skipped doses, priming, calibration, container,
-tube, alarms, boost, mode and schedule changes, system events) is
+Everything the device records in its history (doses, skipped doses, priming, draining, calibration,
+container, pump tube, alarms, boost, mode and schedule changes, system events) is
 
 - an **event entity** per pump and one per doser (usable as automation triggers in the UI), and
 - an event `lg_aquatic_life_event` on the event bus, with `device_id` (doser), `pump_device_id`,
@@ -189,7 +196,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.2.0
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.3.0
       type: module
 ```
 
@@ -197,36 +204,51 @@ All cards have a visual editor and find the doser and its pumps on their own. Co
 buttons and fields come from your Home Assistant theme; the texts follow the user's language (German
 or English).
 
+### Dashboard template
+
+**Settings → Dashboards → Add dashboard → LGAL Doser** creates a dashboard that builds itself: per
+doser an overview (containers, history, device) and per pump a **sub page** with its cards (dosing,
+boost, schedule, history, pump settings, calibration). A tap on a container opens the pump's page; the
+back arrow returns, as everywhere in Home Assistant. New pumps show up by themselves. To change the
+layout, use *Take control* in the dashboard's menu (from then on it is an ordinary dashboard). In YAML:
+
+```yaml
+strategy:
+  type: custom:lgal-doser
+```
+
 ### Doser overview — `custom:lgal-doser-card`
 
-One graduated container per pump with the level in %, an ml scale, the amount left, "lasts about
-N days" (yellow/red below the pump's warning and alarm thresholds), today's progress, the next dose
-(highlighted with a boost share), the running dose with progress and a stop button, and small icons
-for alarms, warnings and boost. A tap opens the **pump dialog** with tabs for everything the pump can
-do: **Dose**, **Schedule**, **Boost**, **Calibration**, **Pump** (settings) and **Device**; each tab is
-one of the cards below.
+One graduated container per pump with the level in %, an ml scale, the amount left, the range in whole
+days ("< 1 day" while some is left; yellow/red below the pump's warning and alarm thresholds), an
+empty container in red with "Empty · x ml dosed since" (or *skipped* when the pump pauses, then also
+a *Paused* chip), today's progress, the next dose (highlighted with a boost share), the running dose
+with progress and a stop button, and small icons for alarms, warnings and boost. A tap opens the
+pump's page (`navigation_path`); without one the more-info dialog of the pump's activity.
 
 ```yaml
 type: custom:lgal-doser-card
 # device: <doser or pump device id>   # optional; without it the first doser, a pump device shows only that pump
 # pumps: [1, 2, 3]                    # optional; default: every fitted pump
 # title: Dosing                       # optional; no title by default
-# show_controls: true                 # false: a tap opens the more-info dialog instead
+# navigation_path: pump-{pump}        # a view of this dashboard ({pump} = pump number) or an absolute path
+# show_controls: true                 # stop buttons
 # show_scale / show_amount / show_days_left / show_today / show_next: true
 ```
 
 ### Cards for one pump
 
 Each takes `device: <pump device id>` (or the doser plus `pump: 2`); without either they use the
-first pump of the first doser. Put them side by side in a sections view to build a page per pump.
+first pump of the first doser. The dashboard template puts them on a page per pump; you can also
+arrange them yourself, e.g. in a sub view (`subview: true`) per pump.
 
 | Card | What it does |
 |---|---|
-| `custom:lgal-doser-manual-card` | **Manual dosing**: amount, speed, a confirmation before the pump starts, progress and stop; **prime** the tube by holding the button. |
+| `custom:lgal-doser-manual-card` | **Manual dosing**: amount, speed, a confirmation before the pump starts, progress and stop; **fill** and **empty** the tube by holding a button. During a lock time with the policy *ask* it asks whether to dose afterwards or anyway; while an empty container pauses the pump, dosing is locked. |
 | `custom:lgal-doser-schedule-card` | **Dosing schedule**: today's doses on a 24 h bar, the wizards *New schedule…*, *Adjust total amount…* and *Change number of doses…*, a summary, the active weekdays (tap to switch a day on or off) and *Edit…* for the full plan (daily amount spread over N doses or up to 24 single times; daily, weekdays or every N days; behaviour after a power cut). Changes stay a draft until *Save schedule*; the device checks the plan against the daily limit, the lock times and the run time of each dose, and a refusal is shown in the card. |
-| `custom:lgal-doser-boost-card` | **Boost**: extra amount over 1–30 days or the next 1–100 doses, with a preview per day or dose; a running boost shows the rest, end and doses left and can be ended. |
+| `custom:lgal-doser-boost-card` | **Boost**: extra amount over 1–30 days or the next 1–100 doses (days for a plan that runs every day, doses otherwise), with the device's preview of the doses it covers, the share per dose and its end; warns when a single dose would get it all or the daily limit is exceeded; a running boost shows the rest, end and doses left and can be ended. |
 | `custom:lgal-doser-calibration-card` | **Calibration wizard**: prime the tube, hold the outlet into a measuring cup, run the target amount, enter what is in the cup, apply or discard. |
-| `custom:lgal-doser-pump-settings-card` | **Pump settings**: name, mode (automatic / manual only / off), speed, daily limit, container size and content, *Refilled*, warning and alarm thresholds in days, calibration reminder, tube running time and *Tube replaced*, and (when their entities are enabled) direction and anti-drip retract. Every change is applied at once. |
+| `custom:lgal-doser-pump-settings-card` | **Pump settings**: name, mode (automatic / manual only / off), speed, daily limit, container size and content, *Refilled*, what happens at an empty container (keep dosing / pause), warning and alarm thresholds in days, calibration reminder, pump tube running time and *Pump tube replaced*, and (when their entities are enabled) direction and anti-drip retract. Every change is applied at once. After a refill with an amount since empty it offers to **make it up as a boost** (as the device's web interface does; *Adjust…* fills the boost card). |
 
 ```yaml
 type: custom:lgal-doser-schedule-card
@@ -234,15 +256,15 @@ device: <pump device id>              # or the doser plus "pump: 2"
 # title: KH schedule
 ```
 
-Holding *prime* starts priming and sends a keep-alive while held; the integration keeps the device's
-fast heartbeat. If the browser goes away, priming stops after 1.5 s at the latest (and the device
+Holding *fill* or *empty* starts the run and sends a keep-alive while held; the integration keeps the device's
+fast heartbeat. If the browser goes away, the pump stops after 1.5 s at the latest (and the device
 itself stops after 500 ms without a heartbeat from Home Assistant).
 
 ### Device — `custom:lgal-doser-device-card`
 
 Stop all pumps, restart the doser, the status LED's night mode (on/off, from/to, brightness), the
 **lock times** (minimum gap between the doses of two pumps, and whether a manual dose during a lock
-time is rejected or waits) and the firmware version with a link to the update.
+time is rejected, waits or asks) and the firmware version with a link to the update.
 
 ```yaml
 type: custom:lgal-doser-device-card
@@ -251,7 +273,7 @@ type: custom:lgal-doser-device-card
 
 ### History — `custom:lgal-doser-history-card`
 
-Dosed ml per day and pump as bars (7/14/30/60 days to choose), with the totals per pump.
+Dosed ml per day and pump as bars (7/14/30/60/90 days to choose), with the totals per pump.
 
 ```yaml
 type: custom:lgal-doser-history-card
