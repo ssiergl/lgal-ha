@@ -92,6 +92,9 @@ navigation_path: pump-{pump}            # Tippen öffnet diese Ansicht ({pump} =
                                         # ohne: Mehr-Info-Dialog der Pumpe
 ```
 
+Die Pumpen stehen nebeneinander, so weit die Breite der Karte reicht: alle in einer Reihe, sonst vier,
+sonst zwei je Reihe, auf dem Handy eine (nie drei und zwei).
+
 Die Karten für eine Pumpe (`device: <Pumpengerät>` oder der Doser plus `pump: 2`), etwa für eine
 eigene Unterseite je Pumpe:
 

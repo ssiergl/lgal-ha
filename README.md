@@ -196,7 +196,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.4.0
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.4.1
       type: module
 ```
 
@@ -226,6 +226,9 @@ empty container in red with "Empty · x ml dosed since" (or *skipped* when the p
 a *Paused* chip), today's progress, the next dose (highlighted with a boost share), the running dose
 with progress and a stop button, and small icons for alarms, warnings and boost. A tap opens the
 pump's page (`navigation_path`); without one the more-info dialog of the pump's activity.
+
+The pumps sit side by side as the card's width allows: all in one row, else four per row, else two,
+and one per row on a phone (never three and two).
 
 ```yaml
 type: custom:lgal-doser-card

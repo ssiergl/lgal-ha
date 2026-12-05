@@ -34,7 +34,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.4.0";
+const VERSION = "0.4.1";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -623,6 +623,7 @@ class LgalBase extends HTMLElement {
   _body() { return ""; }
   _act() {}
   _input() {}
+  _afterRender() {}
 
   _typing() {
     const a = this.shadowRoot.activeElement;
@@ -644,6 +645,7 @@ class LgalBase extends HTMLElement {
       const title = this._title();
       this._root.innerHTML = `<ha-card>${title ? `<div class="hdr"><span class="title">${esc(title)}</span></div>` : ""}<div class="card">${body}${msg}</div></ha-card>`;
     }
+    this._afterRender();
   }
 
   _note(text, err = false) {
@@ -795,6 +797,25 @@ class LgalDoserCard extends LgalBase {
   _title() { return this._config.title || null; }
 
   _doser() { return pickDoser(this._hass, this._config.device); }
+
+  // Pumps per row by the card's own width: all of them, else 4, else 2, else one per row (phones);
+  // never 3 + 2. A pump needs about 150 px (container and ml scale); two per row need 420 px.
+  connectedCallback() {
+    if (!this._ro && window.ResizeObserver) this._ro = new ResizeObserver(() => this._fitColumns());
+    if (this._ro) this._ro.observe(this);
+  }
+  disconnectedCallback() { super.disconnectedCallback(); if (this._ro) this._ro.disconnect(); }
+  _afterRender() { this._fitColumns(); }
+  _fitColumns() {
+    const grid = this._root.querySelector(".grid");
+    if (!grid) return;
+    const count = grid.children.length;
+    const w = grid.clientWidth;
+    if (!count || !w) return;
+    const fits = (n) => n === 1 || (n === 2 ? w >= 420 : w >= n * 150 + (n - 1) * 10);
+    const n = [count, 4, 2, 1].find((k) => k <= count && fits(k));
+    grid.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+  }
 
   _pumps(d) {
     let pumps = [...d.pumps.values()].sort((a, b) => a.n - b.n);
@@ -949,7 +970,6 @@ LgalDoserCard.css = `
   .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .warn-text { color: var(--warning-color); display: inline-flex; align-items: center; gap: 4px; font-size: .9em; --mdc-icon-size: 18px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px 10px; }
-  @media (max-width: 480px) { .grid:not(.single) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .pump { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 4px;
     border-radius: 12px; cursor: pointer; outline: none; transition: background .15s; }
   .pump:hover, .pump:focus-visible { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
