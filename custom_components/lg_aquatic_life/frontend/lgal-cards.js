@@ -15,6 +15,7 @@
  *
  *   One card per task, for one pump (device: the pump device, or the doser plus "pump: 2";
  *   without either the first pump of the first doser):
+ *   type: custom:lgal-doser-pump-card          everything about the pump: container and every value
  *   type: custom:lgal-doser-manual-card        manual dose (amount, speed), prime / drain by holding
  *   type: custom:lgal-doser-schedule-card      dosing schedule: 24 h bar, wizards, editor, days
  *   type: custom:lgal-doser-boost-card         boost over days or doses, with the device's preview
@@ -33,7 +34,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.3.1";
+const VERSION = "0.4.0";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -153,6 +154,7 @@ const TEXTS = {
     restart: "Restart…", restartConfirm: "Restart the doser now? Running doses stop.", on: "On",
     // history
     history: "History", noData: "No data yet.", todayShort: "today",
+    infoTitle: "Overview", grpDosing: "Dosing", grpContainer: "Container", grpPump: "Pump", lessDay: "< 1 day", day1: "1 day", daysN: "{n} days", limitOff: "off",
   },
   de: {
     pump: "Pumpe {n}", none: "Kein LGAL Doser gefunden. Füge ihn mit der Integration LG Aquatic Life hinzu.",
@@ -252,6 +254,7 @@ const TEXTS = {
     firmware: "Firmware", installed: "Installiert {v}", latest: "verfügbar {v}", upToDate: "aktuell", details: "Details…",
     restart: "Neu starten…", restartConfirm: "Den Doser jetzt neu starten? Laufende Dosierungen stoppen.", on: "An",
     history: "Historie", noData: "Noch keine Daten.", todayShort: "heute",
+    infoTitle: "Übersicht", grpDosing: "Dosierung", grpContainer: "Behälter", grpPump: "Pumpe", lessDay: "< 1 Tag", day1: "1 Tag", daysN: "{n} Tage", limitOff: "aus",
   },
 };
 
@@ -384,10 +387,15 @@ function errText(err) {
 /** Home Assistant passes the translation key of an action's error along (e.g. "err_collision_lock_ask"). */
 const errKey = (err) => (err && err.translation_key) || "";
 
-/** Like Home Assistant's own navigate(): a new history entry the frontend router picks up. */
-function navigate(path) {
-  window.history.pushState(null, "", path);
-  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+/**
+ * Navigate through Home Assistant's own action handling (like a tap_action: navigate), so the
+ * history entry carries what the frontend needs for the back arrow of a subview to return here.
+ */
+function navigate(node, path) {
+  node.dispatchEvent(new CustomEvent("hass-action", {
+    bubbles: true, composed: true,
+    detail: { config: { tap_action: { action: "navigate", navigation_path: path } }, action: "tap" },
+  }));
 }
 /** A view path of the current dashboard, or an absolute path as it is. */
 function dashboardPath(path) {
@@ -924,7 +932,7 @@ class LgalDoserCard extends LgalBase {
       if (!p) return;
       const path = String(this._config.navigation_path || "").trim();
       if (path) {
-        navigate(dashboardPath(path.replaceAll("{pump}", String(p.n)).replaceAll("{doser}", d.mac.replace(/[^0-9a-z]/gi, "").toLowerCase())));
+        navigate(this, dashboardPath(path.replaceAll("{pump}", String(p.n)).replaceAll("{doser}", d.mac.replace(/[^0-9a-z]/gi, "").toLowerCase())));
       } else {
         this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: p.ents.activity } }));
       }
@@ -977,6 +985,108 @@ LgalDoserCard.css = `
   .run .btn { padding: 1px 10px; font-size: 12px; }
   .run-bar { width: 100%; max-width: 150px; }
   .run-bar > i { background: var(--primary-color); }
+`;
+
+// -- pump overview card ------------------------------------------------------------------------
+
+/** What the pump card lists, per group: [translation key of the entity, how to show it]. */
+const PUMP_INFO = [
+  ["grpDosing", ["activity", "mode", "schedule", ["next_dose", "time"], ["last_dose", "time"], "last_result", "dosed_today",
+    "planned_today", "skipped_today", ["daily_limit", "limit"], ["boost_remaining", "boost"]]],
+  ["grpContainer", ["container_remaining", "container_capacity", "container_level", ["remaining_days", "days"],
+    ["since_empty", "since"], "on_empty"]],
+  ["grpPump", ["speed", "calibration", ["calibrated_at", "date"], "tube_wear", "tube_hours", "total_dosed"]],
+];
+
+class LgalDoserPumpCard extends LgalDoserCard {
+  getCardSize() { return 8; }
+  static getConfigForm() { return LgalBase.getConfigForm(); }
+  _title() { const p = this._pump(); return this._config.title ?? (p ? `${this.t("infoTitle")} · ${pumpName(this._hass, p)}` : this.t("infoTitle")); }
+  _doser() { return pickDoser(this._hass, this._config.device); }
+
+  _body() {
+    const hass = this._hass;
+    const p = this._pump();
+    if (!p) return this._missing();
+    const probs = pumpProblems(hass, p, (k, v) => this.t(k, v));
+    const alerts = [...probs.errors.map((x) => `<div class="alert err">${esc(x)}</div>`), ...probs.warns.map((x) => `<div class="alert warn">${esc(x)}</div>`)].join("");
+    const groups = PUMP_INFO.map(([grp, keys]) => {
+      const rows = keys.map((k) => this._row(p, ...(Array.isArray(k) ? k : [k]))).join("");
+      return rows ? `<div class="grp">${esc(this.t(grp))}</div>${rows}` : "";
+    }).join("");
+    return `${alerts}<div class="info"><div class="left">${this._column(p)}</div><div class="list">${groups}</div></div>`;
+  }
+
+  _row(p, key, how) {
+    const hass = this._hass;
+    const eid = p.ents[key];
+    const s = st(hass, eid);
+    if (!s) return "";
+    const v = val(hass, eid);
+    const ct = containerOf(hass, p);
+    let text;
+    if (v === null) text = "–";
+    else if (how === "time") text = fmtTime(v);
+    else if (how === "date") text = fmtDate(v);
+    else if (how === "limit" && num(v) === 0) text = this.t("limitOff");
+    else if (how === "boost" && !isOn(hass, p.ents.boost_active)) return "";
+    else if (how === "since" && !ct.empty && !(num(v) > 0)) return "";
+    else if (how === "days" && ct.tracked) { // whole days like the overview: "< 1 day" while some is left
+      const days = ct.empty ? 0 : num(attr(hass, eid, "exact_days")) ?? num(v) ?? 0;
+      const whole = Math.floor(days);
+      text = !ct.empty && days < 1 ? this.t("lessDay") : whole === 1 ? this.t("day1") : this.t("daysN", { n: fmt(whole, 0) });
+    }
+    else text = hass.formatEntityState ? hass.formatEntityState(s) : `${v}${s.attributes.unit_of_measurement ? ` ${s.attributes.unit_of_measurement}` : ""}`;
+    if (how === "time" && key === "next_dose") {
+      const ml = num(attr(hass, eid, "ml"));
+      if (v !== null && ml !== null) text += ` · ${fmt(ml)} ml`;
+    }
+    if (how === "since" && ct.sinceDoses) text += ` (${dosesText(hass, ct.sinceDoses)})`;
+    return `<div class="kv" data-act="more" data-e="${esc(eid)}" role="button" tabindex="0"><span class="k">${esc(this._label(p, s))}</span><span class="v">${esc(text)}</span></div>`;
+  }
+
+  /**
+   * The entity's name in the user's language (the integration's translation; Home Assistant's own
+   * names follow the server language), else the registry name, else the friendly name without the pump.
+   */
+  _label(p, s) {
+    const hass = this._hass;
+    const reg = hass.entities && hass.entities[s.entity_id];
+    const key = reg && reg.translation_key;
+    const tr = key && hass.localize && hass.localize(`component.${DOMAIN}.entity.${s.entity_id.split(".")[0]}.${key}.name`);
+    if (tr) return tr;
+    if (reg && reg.name) return reg.name;
+    const name = String(s.attributes.friendly_name || s.entity_id);
+    const dev = this._hass.devices && this._hass.devices[p.device_id];
+    const devName = dev && (dev.name_by_user || dev.name);
+    return devName && name.startsWith(`${devName} `) ? name.slice(devName.length + 1) : name;
+  }
+
+  _act(act, el) {
+    if (act === "more" || act === "open") {
+      const p = this._pump();
+      const entityId = act === "more" ? el.dataset.e : p && p.ents.activity;
+      if (entityId) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
+      return;
+    }
+    super._act(act, el);
+  }
+}
+
+LgalDoserPumpCard.css = LgalDoserCard.css + `
+  .card { container-type: inline-size; }
+  .info { display: grid; grid-template-columns: minmax(150px, 190px) 1fr; gap: 8px 16px; align-items: start; }
+  @container (max-width: 420px) { .info { grid-template-columns: 1fr; } }
+  .left .pump { cursor: pointer; }
+  .list { display: flex; flex-direction: column; min-width: 0; }
+  .grp { font-size: .8em; font-weight: 500; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em;
+    margin: 10px 4px 2px; }
+  .grp:first-child { margin-top: 0; }
+  .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 4px; border-radius: 8px;
+    cursor: pointer; font-size: 14px; outline: none; }
+  .kv:hover, .kv:focus-visible { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .kv .k { color: var(--secondary-text-color); min-width: 0; }
+  .kv .v { text-align: right; font-weight: 500; overflow-wrap: anywhere; }
 `;
 
 // -- manual dosing card ------------------------------------------------------------------------
@@ -1754,12 +1864,12 @@ class LgalDoserBoostCard extends LgalBase {
 
 class LgalDoserCalibrationCard extends LgalBase {
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("calTitle")} · ${pumpName(this._hass, p)}` : this.t("calTitle")); }
-  _configChanged() { this._target = null; this._measured = null; this._tier = null; }
+  _configChanged() { this._target = null; this._measured = null; }
   _signature() {
     const p = this._pump();
     if (!p) return "none";
-    return [p.ents.calibration, p.ents.calibration_pending, p.ents.calibration_due, p.ents.activity, p.ents.mode, p.ents.speed]
-      .map((x) => { const s = st(this._hass, x); return s && [s.state, s.last_updated]; }).concat([this._target, this._tier]);
+    return [p.ents.calibration, p.ents.calibration_pending, p.ents.calibration_due, p.ents.activity, p.ents.mode]
+      .map((x) => { const s = st(this._hass, x); return s && [s.state, s.last_updated]; }).concat([this._target]);
   }
 
   _body() {
@@ -1789,7 +1899,6 @@ class LgalDoserCalibrationCard extends LgalBase {
     }
     const off = mode === "disabled";
     const busy = activity !== "idle" && activity !== "priming";
-    const tier = this._tier || val(hass, e.speed) || "medium";
     return `${status}
       ${off ? `<div class="alert warn">${esc(this.t("pumpOff"))}</div>` : ""}
       ${activity !== "idle" ? this._running(p) : ""}
@@ -1797,7 +1906,6 @@ class LgalDoserCalibrationCard extends LgalBase {
       <div class="step"><span class="num-badge">2</span><span class="grow">${esc(this.t("calStep2"))}</span></div>
       <div class="step"><span class="num-badge">3</span><span class="grow">${esc(this.t("calStep3"))}</span></div>
       <div class="row"><span>${esc(this.t("calTarget"))}</span><span class="ctl"><input class="num" type="number" inputmode="decimal" min="1" max="200" step="any" data-f="target" value="${esc(this._target ?? (cal.target_ml || 10))}"><span class="unit">ml</span></span></div>
-      ${e.speed ? `<div class="row"><span>${esc(this.t("speed"))}</span>${this._speedChips(tier)}</div>` : ""}
       <div class="actions"><button class="btn primary" data-act="start" ${this._busy || off || activity !== "idle" ? "disabled" : ""}>${esc(this.t("calStart"))}</button></div>`;
   }
 
@@ -1810,13 +1918,12 @@ class LgalDoserCalibrationCard extends LgalBase {
     const p = this._pump();
     if (!p) return;
     const hass = this._hass;
-    if (act === "tier") { this._tier = el.dataset.v; this._render(true); }
-    else if (act === "stop") this._do(() => call(hass, "stop", { device_id: p.device_id }));
+    if (act === "stop") this._do(() => call(hass, "stop", { device_id: p.device_id }));
     else if (act === "start") {
       const amount = parse(this._target ?? attr(hass, p.ents.calibration, "target_ml") ?? 10);
-      const speed = this._tier || val(hass, p.ents.speed);
       this._measured = null;
-      this._do(() => call(hass, "calibrate", { device_id: p.device_id, action: "start", ...(amount ? { amount } : {}), ...(speed && TIERS.includes(speed) ? { speed } : {}) }));
+      // like the device's web interface: the pump's own speed, no choice here
+      this._do(() => call(hass, "calibrate", { device_id: p.device_id, action: "start", ...(amount ? { amount } : {}) }));
     } else if (act === "apply") {
       const target = num(attr(hass, p.ents.calibration_pending, "target_ml")) || num(attr(hass, p.ents.calibration, "target_ml")) || 10;
       const amount = parse(this._measured ?? target);
@@ -2307,9 +2414,9 @@ class LgalDoserStrategy extends HTMLElement {
         views.push({
           title: pumpName(hass, p), path: pumpPath(p.n), subview: true, type: "sections", max_columns: 3,
           sections: [
-            { type: "grid", cards: [card("lgal-doser-manual-card", "manualTitle"), card("lgal-doser-boost-card", "boostTitle")] },
-            { type: "grid", cards: [card("lgal-doser-schedule-card", "scheduleTitle"), card("lgal-doser-history-card", "history")] },
-            { type: "grid", cards: [card("lgal-doser-pump-settings-card", "settingsTitle"), card("lgal-doser-calibration-card", "calTitle")] },
+            { type: "grid", cards: [card("lgal-doser-pump-card", "infoTitle"), card("lgal-doser-manual-card", "manualTitle")] },
+            { type: "grid", cards: [card("lgal-doser-schedule-card", "scheduleTitle"), card("lgal-doser-boost-card", "boostTitle")] },
+            { type: "grid", cards: [card("lgal-doser-pump-settings-card", "settingsTitle"), card("lgal-doser-calibration-card", "calTitle"), card("lgal-doser-history-card", "history")] },
           ],
         });
       }
@@ -2322,6 +2429,7 @@ class LgalDoserStrategy extends HTMLElement {
 
 const CARDS = [
   ["lgal-doser-card", LgalDoserCard, "LGAL Doser", "Overview of the pumps of an LG Aquatic Life doser; a tap opens the pump's page (navigation_path)."],
+  ["lgal-doser-pump-card", LgalDoserPumpCard, "LGAL Doser pump", "Everything about one pump: container, dosing, schedule, calibration and pump tube."],
   ["lgal-doser-manual-card", LgalDoserManualCard, "LGAL Doser manual dosing", "Dose one pump by hand and prime its tube."],
   ["lgal-doser-schedule-card", LgalDoserScheduleCard, "LGAL Doser schedule", "Edit the dosing schedule of one pump."],
   ["lgal-doser-boost-card", LgalDoserBoostCard, "LGAL Doser boost", "Extra amount for one pump over days or doses."],

@@ -196,7 +196,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.3.1
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.4.0
       type: module
 ```
 
@@ -207,8 +207,9 @@ or English).
 ### Dashboard template
 
 **Settings → Dashboards → Add dashboard → LGAL Doser** creates a dashboard that builds itself: per
-doser an overview (containers, history, device) and per pump a **sub page** with its cards (dosing,
-boost, schedule, history, pump settings, calibration). A tap on a container opens the pump's page; the
+doser an overview (containers, history, device) and per pump a **sub page** that starts with the pump's overview
+(container and every value) followed by its cards (dosing, schedule, boost, pump settings, calibration,
+history). A tap on a container opens the pump's page; the
 back arrow returns, as everywhere in Home Assistant. New pumps show up by themselves. To change the
 layout, use *Take control* in the dashboard's menu (from then on it is an ordinary dashboard). In YAML:
 
@@ -244,6 +245,7 @@ arrange them yourself, e.g. in a sub view (`subview: true`) per pump.
 
 | Card | What it does |
 |---|---|
+| `custom:lgal-doser-pump-card` | **Pump overview**: the container as on the overview card, the pump's alarms and warnings, and every value of the pump in groups (dosing, container, pump); a tap on a line opens the entity. The first card of the pump pages. |
 | `custom:lgal-doser-manual-card` | **Manual dosing**: amount, speed, a confirmation before the pump starts, progress and stop; **fill** and **empty** the tube by holding a button. During a lock time with the policy *ask* it asks whether to dose afterwards or anyway; while an empty container pauses the pump, dosing is locked. |
 | `custom:lgal-doser-schedule-card` | **Dosing schedule**: today's doses on a 24 h bar, the wizards *New schedule…*, *Adjust total amount…* and *Change number of doses…*, a summary, the active weekdays (tap to switch a day on or off) and *Edit…* for the full plan (daily amount spread over N doses or up to 24 single times; daily, weekdays or every N days; behaviour after a power cut). Changes stay a draft until *Save schedule*; the device checks the plan against the daily limit, the lock times and the run time of each dose, and a refusal is shown in the card. |
 | `custom:lgal-doser-boost-card` | **Boost**: extra amount over 1–30 days or the next 1–100 doses (days for a plan that runs every day, doses otherwise), with the device's preview of the doses it covers, the share per dose and its end; warns when a single dose would get it all or the daily limit is exceeded; a running boost shows the rest, end and doses left and can be ended. |

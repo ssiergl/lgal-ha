@@ -79,7 +79,7 @@ ist ein Ereignis der Ereignis-Entitäten und ein `lg_aquatic_life_event` auf dem
 
 Am einfachsten: **Einstellungen → Dashboards → Dashboard hinzufügen → LGAL Doser**. Das Dashboard
 baut sich selbst: je Doser eine Übersicht (Behälter, Historie, Gerät) und je Pumpe eine
-**Unterseite** mit ihren Karten. Tippen auf einen Behälter öffnet die Seite der Pumpe, der
+**Unterseite**, zuerst mit der Übersicht der Pumpe (Behälter und alle Werte), dann ihren Karten. Tippen auf einen Behälter öffnet die Seite der Pumpe, der
 Zurück-Pfeil führt zurück – wie überall in Home Assistant. Neue Pumpen erscheinen von selbst; wer
 das Layout ändern will, nimmt im Dashboard-Menü *Kontrolle übernehmen*. In YAML:
 `strategy: {type: custom:lgal-doser}`.
@@ -97,6 +97,7 @@ eigene Unterseite je Pumpe:
 
 | Karte | Inhalt |
 |---|---|
+| `custom:lgal-doser-pump-card` | Übersicht einer Pumpe: Behälter wie auf der Übersichtskarte, Alarme und Warnungen, alle Werte nach Dosierung, Behälter und Pumpe; Tippen auf eine Zeile öffnet die Entität. Erste Karte der Pumpenseiten |
 | `custom:lgal-doser-manual-card` | Manuelle Dosierung (Menge, Geschwindigkeit, Bestätigung, Stopp), Schlauch füllen und leeren per Halten; bei „Nachfragen“ in einer Sperrzeit: „Danach dosieren“ oder „Trotzdem dosieren“ |
 | `custom:lgal-doser-schedule-card` | Dosierplan: 24-h-Balken, Assistenten (Neuer Zeitplan, Gesamtmenge, Anzahl Dosierungen), Wochentage zum Antippen, Editor (Tagesmenge verteilen oder Einzelzeiten, Tage, Stromausfall), speichern |
 | `custom:lgal-doser-boost-card` | Boost über Tage (Plan täglich) oder Dosierungen (sonst), mit Vorschau vom Gerät (Dosen, Anteil je Dosis, Ende), Warnung bei nur einer Dosis oder über dem Tageslimit; laufenden Boost beenden |
