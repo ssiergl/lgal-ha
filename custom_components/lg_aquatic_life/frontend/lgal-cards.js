@@ -37,7 +37,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.5.4";
+const VERSION = "0.5.5";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -1036,14 +1036,14 @@ LgalDoserCard.css = `
   .mode-chip { font-size: calc(11px * var(--ha-font-size-scale, 1)); border: 1px solid var(--divider-color, rgba(127,127,127,.5)); border-radius: var(--ha-border-radius-pill, 10px); padding: 0 7px; color: var(--secondary-text-color); }
   .mode-chip.bad { border-color: var(--error-color); color: var(--error-color); }
   .bottlewrap { position: relative; width: 56px; height: 140px; margin: 8px 0 6px; }
-  .bottle { position: relative; width: 100%; height: 100%; border-radius: var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px) var(--ha-border-radius-xl, 14px) var(--ha-border-radius-xl, 14px); overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); }
+  .bottle { position: relative; width: 100%; height: 100%; border-radius: var(--ha-border-radius-md, 8px); overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); }
   .bottle.empty { background: color-mix(in srgb, var(--error-color) 12%, transparent); }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: .85; transition: height .4s; }
   .tick { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255,255,255,.4); }
   .pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: var(--ha-font-weight-bold, 700); font-size: var(--ha-font-size-m, 14px);
     color: #fff; text-shadow: 0 0 4px rgba(0,0,0,.7); } /* on the fill or the empty part, not on the primary colour: white with a shadow reads on both */
   .empty .pct { color: var(--error-color); text-shadow: none; }
-  .outline { position: absolute; inset: 0; border-radius: var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px) var(--ha-border-radius-xl, 14px) var(--ha-border-radius-xl, 14px); box-shadow: inset 0 0 0 2px var(--secondary-text-color); }
+  .outline { position: absolute; inset: 0; border-radius: var(--ha-border-radius-md, 8px); box-shadow: inset 0 0 0 2px var(--secondary-text-color); }
   .empty .outline { box-shadow: inset 0 0 0 2px var(--error-color); }
   .untracked .outline { box-shadow: none; border: 2px dashed var(--secondary-text-color); box-sizing: border-box; }
   .scale { position: absolute; left: calc(100% + 6px); top: 0; bottom: 0; font-size: var(--ha-font-size-xs, 10px); color: var(--secondary-text-color); }
