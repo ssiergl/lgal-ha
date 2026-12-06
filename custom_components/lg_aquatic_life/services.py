@@ -36,7 +36,6 @@ HOLD = {
     **BASE,
     vol.Optional("action", default="start"): vol.In(["start", "beat", "stop"]),
     vol.Optional("duration"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=600)),
-    vol.Optional("speed"): vol.In(TIERS),
 }
 PERIOD = {
     vol.Exclusive("days", "period"): vol.All(vol.Coerce(int), vol.Range(min=1, max=30)),
@@ -61,7 +60,6 @@ SCHEMAS: dict[str, vol.Schema] = {
             **BASE,
             vol.Required("action"): vol.In(["start", "apply", "cancel"]),
             vol.Optional("amount"): vol.All(vol.Coerce(float), vol.Range(min=0.001, max=1000)),
-            vol.Optional("speed"): SPEED,
         }
     ),
     "set_container": vol.Schema(
@@ -225,12 +223,12 @@ async def _handle(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     elif name == "stop":
         await coordinator.async_stop(pump)
     elif name in ("prime", "drain"):
-        await coordinator.async_prime(pump, data["action"], data.get("duration"), _tier(call), kind=name)
+        await coordinator.async_prime(pump, data["action"], data.get("duration"), kind=name)
     elif name == "calibrate":
         action = data["action"]
         if action == "apply" and "amount" not in data:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="measured_required")
-        await coordinator.async_calibrate(pump, action, data.get("amount"), _tier(call))
+        await coordinator.async_calibrate(pump, action, data.get("amount"))
     elif name == "set_container":
         if "capacity" not in data and "remaining" not in data:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="container_required")

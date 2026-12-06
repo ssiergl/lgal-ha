@@ -46,7 +46,6 @@ prime:
       example: 10
       selector:
         number: { min: 0.5, max: 600, step: 0.5, unit_of_measurement: s, mode: box }
-    speed: *speed
 
 drain:
   fields: *hold
@@ -63,7 +62,6 @@ calibrate:
       required: false
       selector:
         number: { min: 0.001, max: 1000, step: 0.01, unit_of_measurement: mL, mode: box }
-    speed: *speed
 
 set_container:
   fields:

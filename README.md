@@ -135,10 +135,10 @@ All actions take a `device_id`: a **pump device**, or the **doser** together wit
 | Action | What it does |
 |---|---|
 | `lg_aquatic_life.dose` | dose `amount` ml now (optional `speed`; `lock: queue/override` when the doser is set to ask during a lock time) |
-| `lg_aquatic_life.stop` | stop a pump; on the doser without `pump`: stop all |
-| `lg_aquatic_life.prime` | fill the tube: `action: start` with `duration` (s), or hold with `start` + `beat` (every < 1.5 s) + `stop` |
+| `lg_aquatic_life.stop` | stop a pump; on the doser without `pump`: stop all, one after the other |
+| `lg_aquatic_life.prime` | fill the tube at the pump's speed: `action: start` with `duration` (s), or hold with `start` + `beat` (every < 1.5 s) + `stop` |
 | `lg_aquatic_life.drain` | empty the tube backwards into the container, the same fields as `prime` (take the tube end out of the aquarium first) |
-| `lg_aquatic_life.calibrate` | `start` (optional `amount` target), then `apply` with the measured `amount`, or `cancel` |
+| `lg_aquatic_life.calibrate` | `start` (optional `amount` target; runs at the pump's speed, the one it doses at), then `apply` with the measured `amount`, or `cancel` |
 | `lg_aquatic_life.set_container` | `capacity` alone = a new full container of this size; `remaining` sets the content |
 | `lg_aquatic_life.refill` | container refilled to its capacity |
 | `lg_aquatic_life.set_tube_hours` | pump tube replaced (`hours: 0`) or set its hours |
@@ -204,7 +204,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.5.0
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.5.1
       type: module
 ```
 

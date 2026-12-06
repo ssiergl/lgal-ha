@@ -697,7 +697,7 @@
     },
     "stop": {
       "name": "Stop",
-      "description": "Stops a pump (or all, when the doser itself is selected).",
+      "description": "Stops a pump (or all, one after the other, when the doser itself is selected).",
       "fields": {
         "device_id": {
           "name": "Device",
@@ -711,7 +711,7 @@
     },
     "prime": {
       "name": "Prime",
-      "description": "Fills the tube. With a duration it primes for that long; without one it primes while 'beat' keeps coming (hold to run).",
+      "description": "Fills the tube, at the pump's speed. With a duration it primes for that long; without one it primes while 'beat' keeps coming (hold to run).",
       "fields": {
         "device_id": {
           "name": "Device",
@@ -728,16 +728,12 @@
         "duration": {
           "name": "Duration",
           "description": "Seconds (the device stops at its own maximum)."
-        },
-        "speed": {
-          "name": "Speed",
-          "description": "Speed tier; default: the pump's setting."
         }
       }
     },
     "drain": {
       "name": "Empty the tube",
-      "description": "Runs the pump backwards and pumps the tube back into the container. With a duration for that long; without one while 'beat' keeps coming (hold to run).",
+      "description": "Runs the pump backwards, at its speed, and pumps the tube back into the container. With a duration for that long; without one while 'beat' keeps coming (hold to run).",
       "fields": {
         "device_id": {
           "name": "Device",
@@ -754,16 +750,12 @@
         "duration": {
           "name": "Duration",
           "description": "Seconds (the device stops at its own maximum)."
-        },
-        "speed": {
-          "name": "Speed",
-          "description": "Speed tier; default: the pump's setting."
         }
       }
     },
     "calibrate": {
       "name": "Calibrate",
-      "description": "Calibration: start a run, then apply the amount measured in the cup, or cancel.",
+      "description": "Calibration: start a run (at the pump's speed, the one it doses at), then apply the amount measured in the cup, or cancel.",
       "fields": {
         "device_id": {
           "name": "Device",
@@ -780,10 +772,6 @@
         "amount": {
           "name": "Amount",
           "description": "start: target amount (default from the device); apply: measured amount in ml."
-        },
-        "speed": {
-          "name": "Speed",
-          "description": "Speed tier; default: the pump's setting."
         }
       }
     },

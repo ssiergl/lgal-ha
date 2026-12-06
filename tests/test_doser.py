@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import aiohttp
 import pytest
+import voluptuous as vol
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.config_entries import ConfigEntryState
@@ -157,7 +158,7 @@ async def test_dose_via_action_and_live_push(hass: HomeAssistant, mock_device: s
         return hass.states.get(running).state == "on"
 
     assert await _wait_for(is_running)
-    # stop through the doser itself (all pumps)
+    # stop through the doser itself: all pumps, one after the other (the device refuses pump=0)
     await hass.services.async_call(DOMAIN, "stop", {"device_id": coordinator.controller_device_id}, blocking=True)
 
     async def stopped():
@@ -263,6 +264,9 @@ async def test_prime_with_duration_and_hold(hass: HomeAssistant, mock_device: st
     coordinator = entry.runtime_data.coordinator
     assert await _wait_for(lambda: _true(coordinator.ws_connected))
     pump2 = coordinator.pump_device_ids[2]
+    # filling runs at the pump's own speed (firmware 0.1.2 refuses a tier)
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(DOMAIN, "prime", {"device_id": pump2, "duration": 1.0, "speed": "fast"}, blocking=True)
     await hass.services.async_call(DOMAIN, "prime", {"device_id": pump2, "duration": 1.0}, blocking=True)
     assert (await _get(mock_device, "/api/v1/pumps"))["pumps"][1]["activity"] == "priming"
 

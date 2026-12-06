@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
 from .api import DeviceIdentity, LgalApi, LgalApiError, LgalConnectionError
@@ -368,12 +368,25 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         return await self.async_command(self.api.post("/api/v1/pumps/dose", pump=n, ml=float(ml), tier=tier, lock=lock))
 
     async def async_stop(self, n: int = 0) -> None:
+        """Stop pump ``n``; 0 stops every fitted pump, one after the other.
+
+        The device stops one pump at a time (firmware 0.1.2 refuses ``pump=0``), as its web UI does.
+        """
         if n:
             await self._prime_cancel(n)
-        else:
-            for p in list(self._prime):
-                await self._prime_cancel(p)
-        await self.async_command(self.api.post("/api/v1/pumps/stop", pump=n))
+            await self.async_command(self.api.post("/api/v1/pumps/stop", pump=n))
+            return
+        for p in list(self._prime):
+            await self._prime_cancel(p)
+        error: HomeAssistantError | None = None
+        for p in self.fitted:
+            try:  # one pump that cannot be stopped must not keep the others running
+                await self.async_command(self.api.post("/api/v1/pumps/stop", pump=p), refresh=False)
+            except HomeAssistantError as err:
+                error = error or err
+        await self.async_refresh()
+        if error is not None:
+            raise error
 
     async def async_settings(self, n: int, **values: Any) -> None:
         await self.async_command(self.api.post("/api/v1/pumps/settings", pump=n, **values))
@@ -397,11 +410,11 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
     async def async_tube(self, n: int, hours: int = 0) -> None:
         await self.async_command(self.api.post("/api/v1/pumps/tube", pump=n, hours=int(hours)))
 
-    async def async_calibrate(self, n: int, action: str, ml: float | None = None, tier: int | None = None) -> None:
+    async def async_calibrate(self, n: int, action: str, ml: float | None = None) -> None:
+        """A calibration run always runs at the pump's own speed, the one it doses at."""
         params: dict[str, Any] = {"pump": n, "action": action}
         if action == "start":
             params["ml"] = None if ml is None else float(ml)
-            params["tier"] = tier
         elif action == "apply":
             params["measured_ml"] = float(ml or 0)
         await self.async_command(self.api.post("/api/v1/pumps/calibrate", **params))
@@ -470,7 +483,7 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
     # -- hold to run: filling (prime) and emptying (drain) the tube ------------------------
 
     async def async_prime(
-        self, n: int, action: str, duration: float | None = None, tier: int | None = None, kind: str = "prime"
+        self, n: int, action: str, duration: float | None = None, kind: str = "prime"
     ) -> None:
         """Hold-to-run filling (``prime``) or emptying (``drain``) of the tube.
 
@@ -478,7 +491,7 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         ``beat`` keeps coming (a card sends it while the button is held) and stops
         ``PRIME_KEEPALIVE_S`` after the last one. ``stop`` ends it at once. The heartbeat to the
         device runs here, every 150 ms, over the WebSocket or else over REST. Heartbeat and stop
-        act on their own kind only, as on the device.
+        act on their own kind only, as on the device. Both run at the pump's own speed.
         """
         now = time.monotonic()
         current = self._prime.get(n)
@@ -494,7 +507,7 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         if current is not None and current.kind == kind and not current.task.done():
             current.deadline = now + (duration if duration else PRIME_KEEPALIVE_S)
             return
-        await self._prime_send(n, "start", tier, kind)  # errors (busy, disabled, ...) go to the caller
+        await self._prime_send(n, "start", kind)  # errors (busy, disabled, ...) go to the caller
         priming = _Priming(deadline=now + (min(duration, PRIME_MAX_S) if duration else PRIME_KEEPALIVE_S), kind=kind)
         priming.task = self.config_entry.async_create_background_task(
             self.hass, self._prime_loop(n, priming), f"{DOMAIN} {kind} {n}"
@@ -502,11 +515,9 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         self._prime[n] = priming
         self.hass.async_create_task(self.async_request_refresh())
 
-    async def _prime_send(self, n: int, action: str, tier: int | None = None, kind: str = "prime") -> None:
+    async def _prime_send(self, n: int, action: str, kind: str = "prime") -> None:
         if self.ws_connected:
             msg: dict[str, Any] = {"type": kind, "pump": n, "action": action}
-            if tier is not None:
-                msg["tier"] = tier
             if action == "beat":
                 await self.ws_fire(msg)
                 return
@@ -519,7 +530,7 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
                     raise_device_error(str(reply.get("error") or "internal_error"))
                 return
         if action == "start":
-            await self.async_command(self.api.post(f"/api/v1/pumps/{kind}", pump=n, action="start", tier=tier), refresh=False)
+            await self.async_command(self.api.post(f"/api/v1/pumps/{kind}", pump=n, action="start"), refresh=False)
         else:
             await self.api.post(f"/api/v1/pumps/{kind}", pump=n, action=action)
 
