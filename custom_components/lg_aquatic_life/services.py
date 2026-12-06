@@ -3,7 +3,7 @@
 """Actions of the integration (dose, prime, calibrate, schedules, boost, history, ...).
 
 Every action takes ``device_id``: a pump device (``LGAL Doser … › Pump 1``) or the doser itself
-plus ``pump`` (1–5). ``stop`` on the doser itself stops all pumps.
+plus ``pump`` (1–5).
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ SCHEMAS: dict[str, vol.Schema] = {
     ),
 }
 
-NEEDS_PUMP = {"dose", "prime", "drain", "preview_boost", "calibrate", "set_container", "refill", "set_tube_hours", "set_schedule", "start_boost", "stop_boost"}
+NEEDS_PUMP = {"dose", "stop", "prime", "drain", "preview_boost", "calibrate", "set_container", "refill", "set_tube_hours", "set_schedule", "start_boost", "stop_boost"}
 RESPONSE_ONLY = {"get_history", "get_daily_history", "preview_boost"}
 
 

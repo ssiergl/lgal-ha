@@ -648,7 +648,6 @@ BUTTONS = (
         key="boost_stop", translation_key="boost_stop", pump=True, available_fn=lambda c, n: _boost(c, n) is not None,
         press_fn=lambda c, n: c.async_boost(n),
     ),
-    LgalButtonDescription(key="stop_all", translation_key="stop_all", press_fn=lambda c, _n: c.async_stop(0)),
     LgalButtonDescription(
         key="restart", translation_key="restart", device_class=ButtonDeviceClass.RESTART,
         entity_category=EntityCategory.DIAGNOSTIC, press_fn=lambda c, _n: c.async_reboot(),

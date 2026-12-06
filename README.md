@@ -118,7 +118,7 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 | Last start, IP address, Network, Time source, Free memory | sensors | diagnostic |
 | Manual dose during lock time | select | reject / queue / ask (the caller chooses with the dose's `lock` option; the cards ask) |
 | LED night mode, LED night start/end, LED night brightness | switch, times, number | |
-| Stop all, Restart, Check for updates | buttons | |
+| Restart, Check for updates | buttons | |
 | Firmware | update | install a released firmware from Home Assistant, with progress |
 | Events | event | system events, lock rules, alarms |
 
@@ -135,7 +135,7 @@ All actions take a `device_id`: a **pump device**, or the **doser** together wit
 | Action | What it does |
 |---|---|
 | `lg_aquatic_life.dose` | dose `amount` ml now (optional `speed`; `lock: queue/override` when the doser is set to ask during a lock time) |
-| `lg_aquatic_life.stop` | stop a pump; on the doser without `pump`: stop all, one after the other |
+| `lg_aquatic_life.stop` | stop a pump (the doser stops one pump at a time; there is no "stop all") |
 | `lg_aquatic_life.prime` | fill the tube at the pump's speed: `action: start` with `duration` (s), or hold with `start` + `beat` (every < 1.5 s) + `stop` |
 | `lg_aquatic_life.drain` | empty the tube backwards into the container, the same fields as `prime` (take the tube end out of the aquarium first) |
 | `lg_aquatic_life.calibrate` | `start` (optional `amount` target; runs at the pump's speed, the one it doses at), then `apply` with the measured `amount`, or `cancel` |
@@ -204,7 +204,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.5.1
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.5.2
       type: module
 ```
 
@@ -235,8 +235,8 @@ a *Paused* chip), today's progress, the next dose (highlighted with a boost shar
 with progress and a stop button, and small icons for alarms, warnings and boost. A tap opens the
 pump's page (`navigation_path`); without one the more-info dialog of the pump's activity.
 
-The pumps sit side by side as the card's width allows: all in one row, else four per row, else two,
-and one per row on a phone or in a browser window up to about 500 px (never three and two).
+The pumps sit side by side as the card's width allows: all in one row (a desktop), else two per row
+(a tablet: 2, 2 and 1), and one per row on a phone or in a browser window up to about 500 px.
 `max_columns: 4` keeps it at four or fewer, even where all five would fit.
 
 ```yaml
@@ -295,7 +295,7 @@ itself stops after 500 ms without a heartbeat from Home Assistant).
 
 ### Device — `custom:lgal-doser-device-card`
 
-Stop all pumps, restart the doser, the status LED's night mode (on/off, from/to, brightness), the
+Restart the doser, the status LED's night mode (on/off, from/to, brightness), the
 **lock times** (minimum gap between the doses of two pumps, and whether a manual dose during a lock
 time is rejected, waits or asks) and the firmware version with a link to the update.
 

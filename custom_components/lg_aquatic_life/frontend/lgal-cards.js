@@ -37,7 +37,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.5.1";
+const VERSION = "0.5.2";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -54,7 +54,7 @@ const TEXTS = {
   en: {
     pump: "Pump {n}", none: "No LGAL Doser found. Add it with the LG Aquatic Life integration.",
     choosePump: "Choose a pump in the card settings.", unavailable: "unavailable", done: "Done.", saved: "Saved.",
-    cancel: "Cancel", close: "Close", apply: "Apply", ml: "ml", min: "min", stop: "Stop", stopAll: "Stop all",
+    cancel: "Cancel", close: "Close", apply: "Apply", ml: "ml", min: "min", stop: "Stop",
     // overview
     lastsDays: "lasts {n} days", lastsDay1: "lasts 1 day", lastsLess: "lasts < 1 day", today: "today {done} / {target} ml", next: "next: {when}", noNext: "no dose planned",
     notTracked: "container not tracked", liveDown: "Live connection lost", supply_problem: "24 V supply missing or too low",
@@ -180,7 +180,7 @@ const TEXTS = {
   de: {
     pump: "Pumpe {n}", none: "Kein LGAL Doser gefunden. Füge ihn mit der Integration LG Aquatic Life hinzu.",
     choosePump: "Wähle in den Karteneinstellungen eine Pumpe.", unavailable: "nicht verfügbar", done: "Erledigt.", saved: "Gespeichert.",
-    cancel: "Abbrechen", close: "Schließen", apply: "Übernehmen", ml: "ml", min: "min", stop: "Stopp", stopAll: "Alle stoppen",
+    cancel: "Abbrechen", close: "Schließen", apply: "Übernehmen", ml: "ml", min: "min", stop: "Stopp",
     lastsDays: "reicht noch {n} Tage", lastsDay1: "reicht noch 1 Tag", lastsLess: "reicht noch < 1 Tag", today: "heute {done} / {target} ml", next: "nächste: {when}", noNext: "keine Dosis geplant",
     notTracked: "Behälter nicht verfolgt", liveDown: "Live-Verbindung getrennt", supply_problem: "24-V-Versorgung fehlt oder zu niedrig",
     clock_problem: "Uhrzeit nicht gestellt", boostOn: "Boost läuft",
@@ -869,7 +869,7 @@ class LgalDoserCard extends LgalBase {
     if (!count || !w) return;
     const fits = (n) => n === 1 || (n === 2 ? w >= 470 : w >= n * 150 + (n - 1) * 10);
     const max = Math.min(count, Math.max(1, Math.floor(Number(this._config.max_columns)) || count));
-    const n = [max, 4, 2, 1].find((k) => k <= max && fits(k));
+    const n = [max, 2, 1].find((k) => k <= max && fits(k)); // e.g. 5, else 2 + 2 + 1, else one per row
     grid.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
   }
 
@@ -901,15 +901,12 @@ class LgalDoserCard extends LgalBase {
     const d = this._doser();
     if (!d) return `<div class="none">${esc(this.t("none"))}</div>`;
     const pumps = this._pumps(d);
-    const controls = this._on("show_controls") && d.control !== false;
-    const running = pumps.some((p) => (val(hass, p.ents.activity) || "idle") !== "idle");
     const alerts = [];
     if (!this._on("show_alerts")) { /* hidden */ } else if (d.ents.live_connection && val(hass, d.ents.live_connection) === "off") alerts.push(this.t("liveDown"));
     if (this._on("show_alerts")) for (const k of ["supply_problem", "clock_problem"]) if (isOn(hass, d.ents[k])) alerts.push(this.t(k));
-    const top = alerts.length || (running && controls) ? `<div class="top">
+    // no "stop all": the device stops one pump at a time, as its web UI does (firmware 0.1.2)
+    const top = alerts.length ? `<div class="top">
         ${alerts.map((a) => `<span class="warn-text"><ha-icon icon="mdi:alert"></ha-icon>${esc(a)}</span>`).join("")}
-        <span class="spacer"></span>
-        ${running && controls ? `<button class="btn danger" data-act="stopall">${esc(this.t("stopAll"))}</button>` : ""}
       </div>` : "";
     return `${top}<div class="grid ${pumps.length === 1 ? "single" : ""}">${pumps.map((p) => this._column(p)).join("")}</div>`;
   }
@@ -1018,8 +1015,6 @@ class LgalDoserCard extends LgalBase {
     } else if (act === "stop") {
       const p = d.pumps.get(Number(el.dataset.p));
       if (p) call(hass, "stop", { device_id: p.device_id }).catch((err) => this._note(errText(err), true));
-    } else if (act === "stopall") {
-      if (d.controller) call(hass, "stop", { device_id: d.controller }).catch((err) => this._note(errText(err), true));
     }
   }
 }
@@ -2266,9 +2261,7 @@ class LgalDoserDeviceCard extends LgalBase {
     const e = d.ents;
     const pumps = [...d.pumps.values()].sort((a, b) => a.n - b.n);
     let html = "";
-    const running = pumps.some((p) => (val(hass, p.ents.activity) || "idle") !== "idle");
-    if (this._on("show_controls")) html += `<div class="actions">
-        ${e.stop_all ? `<button class="btn danger" data-act="stopall" ${running ? "" : "disabled"}>${esc(this.t("stopAll"))}</button>` : ""}
+    if (this._on("show_controls") && e.restart) html += `<div class="actions">
         ${e.restart ? `<button class="btn" data-act="restart">${esc(this.t("restart"))}</button>` : ""}</div>`;
     if (e.led_night_mode && st(hass, e.led_night_mode) && this._on("show_led")) {
       const on = isOn(hass, e.led_night_mode);
@@ -2339,7 +2332,6 @@ class LgalDoserDeviceCard extends LgalBase {
     const hass = this._hass;
     const pumps = [...d.pumps.keys()].sort((a, b) => a - b);
     switch (act) {
-      case "stopall": this._do(() => call(hass, "stop", { device_id: d.controller })); return;
       case "restart": this._openDialog("restart"); return;
       case "cancel": this._closeDialog(); return;
       case "restart-go": this._closeDialog(); this._do(() => setEntity(hass, d.ents.restart)); return;

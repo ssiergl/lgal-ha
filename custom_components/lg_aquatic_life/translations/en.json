@@ -435,9 +435,6 @@
       "boost_stop": {
         "name": "End boost"
       },
-      "stop_all": {
-        "name": "Stop all"
-      },
       "restart": {
         "name": "Restart"
       },
@@ -697,7 +694,7 @@
     },
     "stop": {
       "name": "Stop",
-      "description": "Stops a pump (or all, one after the other, when the doser itself is selected).",
+      "description": "Stops a pump. The doser stops one pump at a time; choose the doser itself together with a pump number.",
       "fields": {
         "device_id": {
           "name": "Device",

@@ -145,6 +145,19 @@ async def test_old_entity_ids_are_fixed_once(hass: HomeAssistant, mock_device: s
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_stop_all_button_is_removed(hass: HomeAssistant, mock_device: str) -> None:
+    """The "stop all" button of versions up to 0.5.1 goes; the per-pump stop buttons stay."""
+    ents = er.async_get(hass)
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=MAC, data={"host": mock_device, "api_key": "lgal_test"}, title="Doser")
+    entry.add_to_hass(hass)
+    ents.async_get_or_create("button", DOMAIN, f"{MAC}_stop_all", config_entry=entry)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ents.async_get_entity_id("button", DOMAIN, f"{MAC}_stop_all") is None
+    assert ents.async_get_entity_id("button", DOMAIN, f"{MAC}_p1_stop") is not None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_dose_via_action_and_live_push(hass: HomeAssistant, mock_device: str) -> None:
     entry = await _setup(hass, mock_device)
     coordinator = entry.runtime_data.coordinator
@@ -158,8 +171,10 @@ async def test_dose_via_action_and_live_push(hass: HomeAssistant, mock_device: s
         return hass.states.get(running).state == "on"
 
     assert await _wait_for(is_running)
-    # stop through the doser itself: all pumps, one after the other (the device refuses pump=0)
-    await hass.services.async_call(DOMAIN, "stop", {"device_id": coordinator.controller_device_id}, blocking=True)
+    # no "stop all" (the device stops one pump at a time): the doser itself needs a pump number
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "stop", {"device_id": coordinator.controller_device_id}, blocking=True)
+    await hass.services.async_call(DOMAIN, "stop", {"device_id": coordinator.controller_device_id, "pump": 1}, blocking=True)
 
     async def stopped():
         await hass.async_block_till_done()
@@ -202,7 +217,7 @@ async def test_device_errors_are_translated(hass: HomeAssistant, mock_device: st
     assert err.value.translation_key == "err_collision_lock_ask"
     await hass.services.async_call(DOMAIN, "dose", {"device_id": pump1, "amount": 1, "lock": "override"}, blocking=True)
     assert (await _get(mock_device, "/api/v1/pumps"))["pumps"][0]["activity"] == "dosing"
-    await hass.services.async_call(DOMAIN, "stop", {"device_id": coordinator.controller_device_id}, blocking=True)
+    await hass.services.async_call(DOMAIN, "stop", {"device_id": pump1}, blocking=True)
     # a pump number on a pump device is not needed, on the doser it is
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "dose", {"device_id": coordinator.controller_device_id, "amount": 1}, blocking=True)

@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
 from .api import DeviceIdentity, LgalApi, LgalApiError, LgalConnectionError
@@ -367,26 +367,10 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         """A manual dose. ``lock`` (queue or override) answers a lock time when the device's policy is "ask"."""
         return await self.async_command(self.api.post("/api/v1/pumps/dose", pump=n, ml=float(ml), tier=tier, lock=lock))
 
-    async def async_stop(self, n: int = 0) -> None:
-        """Stop pump ``n``; 0 stops every fitted pump, one after the other.
-
-        The device stops one pump at a time (firmware 0.1.2 refuses ``pump=0``), as its web UI does.
-        """
-        if n:
-            await self._prime_cancel(n)
-            await self.async_command(self.api.post("/api/v1/pumps/stop", pump=n))
-            return
-        for p in list(self._prime):
-            await self._prime_cancel(p)
-        error: HomeAssistantError | None = None
-        for p in self.fitted:
-            try:  # one pump that cannot be stopped must not keep the others running
-                await self.async_command(self.api.post("/api/v1/pumps/stop", pump=p), refresh=False)
-            except HomeAssistantError as err:
-                error = error or err
-        await self.async_refresh()
-        if error is not None:
-            raise error
+    async def async_stop(self, n: int) -> None:
+        """Stop pump ``n``. There is no "stop all": the device stops one pump at a time, as its web UI does."""
+        await self._prime_cancel(n)
+        await self.async_command(self.api.post("/api/v1/pumps/stop", pump=n))
 
     async def async_settings(self, n: int, **values: Any) -> None:
         await self.async_command(self.api.post("/api/v1/pumps/settings", pump=n, **values))

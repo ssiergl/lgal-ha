@@ -70,7 +70,7 @@ letztes Ergebnis, Zeitplan, Kalibrierung, Pumpenschlauch-Verschleiß, Alarme als
 **Behälter leer**, kritisch, zusammen mit „fast leer“, endet mit dem Auffüllen), Betriebsart, „Bei
 leerem Behälter“ (weiter dosieren / pausieren), Tageslimit, Behältergröße, Name, Tasten für
 Dosieren/Stopp/Aufgefüllt und eine Ereignis-Entität. Am Doser: Alarm und Warnung (wie die Status-LED), Uhr, 24-V-Versorgung,
-Live-Verbindung, LED-Nachtmodus, Alle stoppen, Neustart und Firmware-Update.
+Live-Verbindung, LED-Nachtmodus, Neustart und Firmware-Update. Gestoppt wird je Pumpe, wie in der Weboberfläche des Dosers.
 
 ## Aktionen
 
@@ -101,8 +101,8 @@ navigation_path: pump-{pump}            # Tippen öffnet diese Ansicht ({pump} =
                                         # ohne: Mehr-Info-Dialog der Pumpe
 ```
 
-Die Pumpen stehen nebeneinander, so weit die Breite der Karte reicht: alle in einer Reihe, sonst vier,
-sonst zwei je Reihe, auf dem Handy und im Browserfenster bis etwa 500 px eine (nie drei und zwei).
+Die Pumpen stehen nebeneinander, so weit die Breite der Karte reicht: alle in einer Reihe (Desktop),
+sonst zwei je Reihe (Tablet: 2, 2 und 1), auf dem Handy und im Browserfenster bis etwa 500 px eine.
 `max_columns: 4` begrenzt auf höchstens vier, auch wo alle fünf passen würden.
 
 Die Karten für eine Pumpe (`device: <Pumpengerät>` oder der Doser plus `pump: 2`), etwa für eine
@@ -116,7 +116,7 @@ eigene Unterseite je Pumpe:
 | `custom:lgal-doser-boost-card` | Boost über Tage (Plan täglich) oder Dosierungen (sonst), mit Vorschau vom Gerät (Dosen, Anteil je Dosis, Ende), Warnung bei nur einer Dosis oder über dem Tageslimit; laufenden Boost beenden |
 | `custom:lgal-doser-calibration-card` | Kalibrier-Assistent Schritt für Schritt |
 | `custom:lgal-doser-pump-settings-card` | Name, Betriebsart, Geschwindigkeit, Tageslimit, Behälter, „Bei leerem Behälter“, Schwellen, Erinnerung, Pumpenschlauch; nach dem Auffüllen das Angebot, die fehlende Menge als Boost nachzuholen |
-| `custom:lgal-doser-device-card` | (Doser) Alle stoppen, Neustart, Nachtmodus der Status-LED, Sperrzeiten (ablehnen / warten / nachfragen), Firmware |
+| `custom:lgal-doser-device-card` | (Doser) Neustart, Nachtmodus der Status-LED, Sperrzeiten (ablehnen / warten / nachfragen), Firmware |
 | `custom:lgal-doser-history-card` | dosierte ml je Tag und Pumpe (7/14/30/60/90 Tage) |
 
 **Was eine Karte zeigt:** Im Editor jeder Karte gibt es den Bereich **Anzeige** mit einem Schalter für

@@ -90,7 +90,7 @@ ENTITY = {
  "button": {
   "dose": t("Dose", "Dosieren"), "stop": t("Stop", "Stopp"), "refill": t("Container refilled", "Behälter aufgefüllt"),
   "tube_replaced": t("Pump tube replaced", "Pumpenschlauch getauscht"), "boost_stop": t("End boost", "Boost beenden"),
-  "stop_all": t("Stop all", "Alle stoppen"), "restart": t("Restart", "Neustart"), "check_update": t("Check for updates", "Nach Updates suchen"),
+  "restart": t("Restart", "Neustart"), "check_update": t("Check for updates", "Nach Updates suchen"),
  },
  "event": {"pump_events": (t("Events", "Ereignisse"), PUMP_EVENTS), "device_events": (t("Events", "Ereignisse"), DEVICE_EVENTS)},
  "update": {"firmware": t("Firmware", "Firmware")},
@@ -179,7 +179,7 @@ SERVICES = {
  "dose": (t("Dose", "Dosieren"), t("Doses an amount now (daily limit, lock times and container apply).", "Dosiert jetzt eine Menge (Tageslimit, Sperrzeiten und Behälter gelten)."),
           {**DEV_FIELD, "amount": (t("Amount", "Menge"), t("Amount in ml.", "Menge in ml.")), **SPEED_F,
            "lock": (t("During a lock time", "Während einer Sperrzeit"), t("Only when the doser is set to ask: queue (dose when the lock time ends) or override (dose anyway).", "Nur wenn der Doser auf „Nachfragen“ steht: queue (nach der Sperrzeit dosieren) oder override (trotzdem dosieren)."))}),
- "stop": (t("Stop", "Stoppen"), t("Stops a pump (or all, one after the other, when the doser itself is selected).", "Stoppt eine Pumpe (oder alle nacheinander, wenn der Doser selbst gewählt ist)."), DEV_FIELD),
+ "stop": (t("Stop", "Stoppen"), t("Stops a pump. The doser stops one pump at a time; choose the doser itself together with a pump number.", "Stoppt eine Pumpe. Der Doser stoppt immer nur eine Pumpe; beim Doser selbst die Pumpennummer mit angeben."), DEV_FIELD),
  "prime": (t("Prime", "Ansaugen"), t("Fills the tube, at the pump's speed. With a duration it primes for that long; without one it primes while 'beat' keeps coming (hold to run).", "Füllt den Schlauch, mit der Geschwindigkeit der Pumpe. Mit Dauer saugt sie so lange an; ohne Dauer, solange 'beat' kommt (gedrückt halten)."),
           {**DEV_FIELD, "action": (t("Action", "Aktion"), t("start, beat (keep running) or stop.", "start, beat (weiterlaufen) oder stop.")),
            "duration": (t("Duration", "Dauer"), t("Seconds (the device stops at its own maximum).", "Sekunden (das Gerät stoppt bei seinem eigenen Maximum)."))}),

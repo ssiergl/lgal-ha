@@ -309,9 +309,6 @@
       "boost_stop": {
         "default": "mdi:rocket-outline"
       },
-      "stop_all": {
-        "default": "mdi:stop-circle"
-      },
       "check_update": {
         "default": "mdi:update"
       }

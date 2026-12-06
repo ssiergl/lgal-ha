@@ -22,6 +22,8 @@ from .descriptions import LgalBinarySensorDescription, LgalSensorDescription, Mo
 
 # domains of the entities that change something on the device
 CONTROL_DOMAINS = frozenset({"number", "select", "switch", "text", "time", "button"})
+# buttons of earlier versions: "stop all" went with firmware 0.1.2 (the device stops one pump at a time)
+RETIRED_BUTTONS = frozenset({"stop_all"})
 
 
 def _category(category: EntityCategory | None) -> EntityCategory | None:
@@ -72,13 +74,15 @@ def read_only_binary_sensors(entities: ModelEntities) -> tuple[LgalBinarySensorD
 
 @callback
 def async_remove_other_mode(hass: HomeAssistant, entry, entities: ModelEntities, control: bool) -> None:
-    """Remove the entities of the other mode (they would stay as "no longer provided")."""
+    """Remove the entities of the other mode and retired ones (they would stay as "no longer provided")."""
     registry = er.async_get(hass)
     sensor_keys = {d.key for d in read_only_sensors(entities)}
     binary_keys = {d.key for d in read_only_binary_sensors(entities)}
     for reg in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = re.sub(r"^p\d+_", "", reg.unique_id.removeprefix(f"{entry.unique_id}_"))
-        if control:
+        if reg.domain == "button" and key in RETIRED_BUTTONS:
+            stale = True
+        elif control:
             stale = (reg.domain == "sensor" and key in sensor_keys) or (reg.domain == "binary_sensor" and key in binary_keys)
         else:
             stale = reg.domain in CONTROL_DOMAINS

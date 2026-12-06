@@ -16,7 +16,7 @@ from .bench import STRATEGY_DASHBOARD, HomeAssistant  # noqa: E402
 
 PUMPS = 5  # the device mock's doser
 
-# pumps in a row: as many as the card's own width fits, at most max_columns; never 3 + 2
+# pumps in a row: all (at most max_columns) where the card's width fits them, else 2, else 1
 PUMPS_PER_ROW = """(grid) => {
   const rows = new Map();
   for (const el of grid.children) { const top = Math.round(el.getBoundingClientRect().top); rows.set(top, (rows.get(top) || 0) + 1); }
@@ -36,7 +36,7 @@ def _expect_rows(page: Page, per_row: int, card: str = "lgal-doser-card") -> Non
 
 # window width -> pumps per row on the dashboard template's overview (a section across two columns;
 # below 870 px Home Assistant hides the sidebar, so 768 px gives the card more room than 1000 px)
-WIDTHS = {1400: 5, 1000: 4, 768: 4, 500: 1}
+WIDTHS = {1400: 5, 1000: 2, 768: 2, 500: 1}
 
 
 @pytest.mark.parametrize(("width", "per_row"), WIDTHS.items())
