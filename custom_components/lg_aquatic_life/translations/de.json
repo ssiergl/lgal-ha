@@ -7,18 +7,24 @@
         "description": "Adresse des Geräts und ein API-Key. Den Key legst du in der Weboberfläche des Geräts an: Einstellungen → Anmeldung → API-Keys (Pro-Ansicht).",
         "data": {
           "host": "Adresse",
-          "api_key": "API-Key"
+          "api_key": "API-Key",
+          "control": "Steuerung und Einstellungen erlauben"
         },
         "data_description": {
           "host": "Hostname (z. B. lgal-doser-e4f5.local) oder IP-Adresse.",
-          "api_key": "Beginnt mit lgal_. Wird nur beim Anlegen einmal angezeigt."
+          "api_key": "Beginnt mit lgal_. Wird nur beim Anlegen einmal angezeigt.",
+          "control": "Aus = nur lesen: Home Assistant zeigt alle Werte, dosiert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar."
         }
       },
       "zeroconf_confirm": {
         "title": "LG-Aquatic-Life-Gerät gefunden",
         "description": "{name} wurde unter {host} gefunden. Lege unter {url} einen API-Key an (Einstellungen → Anmeldung → API-Keys, Pro-Ansicht) und gib ihn hier ein.",
         "data": {
-          "api_key": "API-Key"
+          "api_key": "API-Key",
+          "control": "Steuerung und Einstellungen erlauben"
+        },
+        "data_description": {
+          "control": "Aus = nur lesen: Home Assistant zeigt alle Werte, dosiert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar."
         }
       },
       "reauth_confirm": {
@@ -54,6 +60,20 @@
       "reconfigure_successful": "Gespeichert.",
       "wrong_device": "Unter dieser Adresse antwortet ein anderes Gerät.",
       "not_lgal": "Das ist kein LG-Aquatic-Life-Gerät."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Lesen oder steuern",
+        "description": "Mit Steuerung kann Home Assistant dosieren, stoppen, Zeitpläne und Einstellungen ändern und Firmware installieren. Ohne liest es nur: Die Einstellungen erscheinen als Sensoren. Das Gerät wird dafür mit den anderen Entitäten neu eingerichtet.",
+        "data": {
+          "control": "Steuerung und Einstellungen erlauben"
+        },
+        "data_description": {
+          "control": "Aus = nur lesen."
+        }
+      }
     }
   },
   "device": {
@@ -167,6 +187,85 @@
       },
       "heap_free": {
         "name": "Freier Speicher"
+      },
+      "daily_limit": {
+        "name": "Tageslimit"
+      },
+      "container_capacity": {
+        "name": "Behältergröße"
+      },
+      "container_content": {
+        "name": "Behälterinhalt"
+      },
+      "warn_days": {
+        "name": "Behälter-Warnung (Tage)"
+      },
+      "low_days": {
+        "name": "Behälter-Alarm (Tage)"
+      },
+      "remind_months": {
+        "name": "Kalibrier-Erinnerung"
+      },
+      "retract_rev": {
+        "name": "Rückzug gegen Tropfen"
+      },
+      "led_night_brightness": {
+        "name": "LED-Helligkeit nachts"
+      },
+      "dose_amount": {
+        "name": "Dosiermenge"
+      },
+      "mode": {
+        "name": "Betriebsart",
+        "state": {
+          "auto": "Automatisch",
+          "manual_only": "Nur manuell",
+          "disabled": "Aus"
+        }
+      },
+      "speed": {
+        "name": "Geschwindigkeit",
+        "state": {
+          "slow": "Langsam",
+          "medium": "Mittel",
+          "fast": "Schnell"
+        }
+      },
+      "on_empty": {
+        "name": "Bei leerem Behälter",
+        "state": {
+          "continue": "Weiter dosieren",
+          "pause": "Pausieren"
+        }
+      },
+      "direction": {
+        "name": "Drehrichtung",
+        "state": {
+          "cw": "Im Uhrzeigersinn",
+          "ccw": "Gegen den Uhrzeigersinn"
+        }
+      },
+      "retract": {
+        "name": "Rückzug",
+        "state": {
+          "off": "Aus",
+          "global": "Standard",
+          "own": "Eigener Wert"
+        }
+      },
+      "manual_during_lock": {
+        "name": "Manuelle Dosis in Sperrzeit",
+        "state": {
+          "reject": "Ablehnen",
+          "queue": "Warten",
+          "ask": "Nachfragen"
+        }
+      },
+      "led_night_start": {
+        "name": "LED-Nacht Beginn"
+      },
+      "led_night_end": {
+        "name": "LED-Nacht Ende"
       }
     },
     "binary_sensor": {
@@ -214,6 +313,12 @@
       },
       "live_connection": {
         "name": "Live-Verbindung"
+      },
+      "automatic": {
+        "name": "Zeitplan"
+      },
+      "led_night_mode": {
+        "name": "LED-Nachtmodus"
       }
     },
     "number": {
@@ -423,6 +528,9 @@
     },
     "boost_period_required": {
       "message": "Gib Tage oder Dosen für den Boost an."
+    },
+    "read_only": {
+      "message": "Home Assistant darf dieses Gerät nur lesen. Erlaube die Steuerung unter Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren."
     },
     "err_device_error": {
       "message": "Das Gerät hat abgelehnt: {message} ({code})"

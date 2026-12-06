@@ -23,4 +23,6 @@ class LgalSelect(LgalEntity, SelectEntity):
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     rt = entry.runtime_data
+    if not rt.coordinator.control:  # read only: no controls (see readonly.py)
+        return
     async_add_entities(build_entities(rt.coordinator, rt.device_type.entities.selects, LgalSelect))

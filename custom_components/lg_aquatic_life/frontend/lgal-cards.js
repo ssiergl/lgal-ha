@@ -37,7 +37,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.4.2";
+const VERSION = "0.5.0";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -158,6 +158,7 @@ const TEXTS = {
     // history
     history: "History", noData: "No data yet.", todayShort: "today",
     infoTitle: "Overview", grpDosing: "Dosing", grpContainer: "Container", grpPump: "Pump", lessDay: "< 1 day", day1: "1 day", daysN: "{n} days", limitOff: "off",
+    readOnly: "Read only: Home Assistant may not control this doser. Allow it under Settings → Devices & services → LG Aquatic Life → Configure.",
     // card editor
     cfg_device: "Pump (or the doser plus a pump number)", cfg_pump: "Pump number (with the doser)", cfg_title: "Title",
     cfg_doser: "Doser (optional; a pump device shows only that pump)", cfg_doserOnly: "Doser (optional)", cfg_doserOrPump: "Doser or pump (optional)",
@@ -275,6 +276,7 @@ const TEXTS = {
     restart: "Neu starten…", restartConfirm: "Den Doser jetzt neu starten? Laufende Dosierungen stoppen.", on: "An",
     history: "Historie", noData: "Noch keine Daten.", todayShort: "heute",
     infoTitle: "Übersicht", grpDosing: "Dosierung", grpContainer: "Behälter", grpPump: "Pumpe", lessDay: "< 1 Tag", day1: "1 Tag", daysN: "{n} Tage", limitOff: "aus",
+    readOnly: "Nur lesen: Home Assistant darf diesen Doser nicht steuern. Erlauben unter Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren.",
     cfg_device: "Pumpe (oder der Doser plus Pumpennummer)", cfg_pump: "Pumpennummer (beim Doser)", cfg_title: "Titel",
     cfg_doser: "Doser (optional; ein Pumpengerät zeigt nur diese Pumpe)", cfg_doserOnly: "Doser (optional)", cfg_doserOrPump: "Doser oder Pumpe (optional)",
     cfg_days: "Tage", cfg_navigation_path: "Pumpenseite beim Tippen (Ansichtspfad, {pump} = Pumpennummer; leer = Mehr-Info)",
@@ -362,7 +364,7 @@ function registry(hass) {
   }
   const dosers = new Map();
   const doser = (mac) => {
-    if (!dosers.has(mac)) dosers.set(mac, { mac, controller: null, ents: {}, pumps: new Map() });
+    if (!dosers.has(mac)) dosers.set(mac, { mac, controller: null, ents: {}, pumps: new Map(), control: true });
     return dosers.get(mac);
   };
   for (const [deviceId, ents] of byDevice) {
@@ -375,7 +377,8 @@ function registry(hass) {
       const attrs = hass.states[ents.alarm]?.attributes || {};
       if (attrs.doser) known.set(deviceId, { doser: attrs.doser, pump: 0 });
       const k = known.get(deviceId);
-      if (k) Object.assign(doser(k.doser), { controller: deviceId, ents });
+      // control: false = the integration only reads this doser (its option)
+      if (k) Object.assign(doser(k.doser), { controller: deviceId, ents, control: attrs.control !== false });
     }
   }
   const value = { dosers };
@@ -656,6 +659,8 @@ class LgalBase extends HTMLElement {
   static getStubConfig() { return {}; }
   /** What can be hidden, in the editor's order (show_*: false hides it). */
   static display = ["show_title"];
+  /** A card that controls the doser: read only, it shows a note instead. */
+  static controls = true;
   static getConfigForm() {
     return cardForm([
       { name: "device", selector: { device: { integration: DOMAIN } } },
@@ -686,12 +691,14 @@ class LgalBase extends HTMLElement {
 
   _render(force = false) {
     if (!this._config || !this._hass) return;
-    const sig = JSON.stringify([langOf(this._hass), this._signature(), this._msg, this._busy, this._priming && this._priming.kind]);
+    const d = this.constructor.controls ? pickDoser(this._hass, this._config.device) : null;
+    const readOnly = !!d && d.control === false;
+    const sig = JSON.stringify([langOf(this._hass), this._signature(), this._msg, this._busy, this._priming && this._priming.kind, readOnly]);
     if (!force && sig === this._sig) return;
     if (!force && this._typing()) { this._deferred = true; return; }
     this._deferred = false;
     this._sig = sig;
-    const body = this._body();
+    const body = readOnly ? `<div class="hint">${esc(this.t("readOnly"))}</div>` : this._body();
     const msg = this._msg ? `<div class="msg ${this._msg.err ? "err" : "ok"}">${esc(this._msg.text)}</div>` : "";
     if (this.embedded) {
       this._root.innerHTML = `<div class="card embedded">${body}${msg}</div>`;
@@ -823,6 +830,7 @@ function pumpProblems(hass, p, tr) {
 }
 
 class LgalDoserCard extends LgalBase {
+  static controls = false;
   static display = [{ name: "max_columns", selector: { number: { min: 1, max: 5, mode: "box" } } }, "show_alerts", "show_icons",
     "show_mode", "show_controls", "show_scale", "show_amount", "show_days_left", "show_today", "show_next"];
 
@@ -844,10 +852,15 @@ class LgalDoserCard extends LgalBase {
   // max_columns caps it (e.g. 4: never all five in a row, also where a wider card would fit them).
   connectedCallback() {
     if (!this._ro && window.ResizeObserver) this._ro = new ResizeObserver(() => this._fitColumns());
-    if (this._ro) this._ro.observe(this);
+    if (this._ro) { this._ro.observe(this); this._afterRender(); }
   }
-  disconnectedCallback() { super.disconnectedCallback(); if (this._ro) this._ro.disconnect(); }
-  _afterRender() { this._fitColumns(); }
+  disconnectedCallback() { super.disconnectedCallback(); if (this._ro) this._ro.disconnect(); this._watched = null; }
+  // the grid itself is watched: right after a render it has no width yet, its first layout sets the columns
+  _afterRender() {
+    const grid = this._root.querySelector(".grid");
+    if (this._ro && grid && grid !== this._watched) { if (this._watched) this._ro.unobserve(this._watched); this._ro.observe(grid); this._watched = grid; }
+    this._fitColumns();
+  }
   _fitColumns() {
     const grid = this._root.querySelector(".grid");
     if (!grid) return;
@@ -859,6 +872,8 @@ class LgalDoserCard extends LgalBase {
     const n = [max, 4, 2, 1].find((k) => k <= max && fits(k));
     grid.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
   }
+
+  _control() { const d = this._doser(); return !d || d.control !== false; }
 
   _pumps(d) {
     let pumps = [...d.pumps.values()].sort((a, b) => a.n - b.n);
@@ -886,7 +901,7 @@ class LgalDoserCard extends LgalBase {
     const d = this._doser();
     if (!d) return `<div class="none">${esc(this.t("none"))}</div>`;
     const pumps = this._pumps(d);
-    const controls = this._on("show_controls");
+    const controls = this._on("show_controls") && d.control !== false;
     const running = pumps.some((p) => (val(hass, p.ents.activity) || "idle") !== "idle");
     const alerts = [];
     if (!this._on("show_alerts")) { /* hidden */ } else if (d.ents.live_connection && val(hass, d.ents.live_connection) === "off") alerts.push(this.t("liveDown"));
@@ -982,7 +997,7 @@ class LgalDoserCard extends LgalBase {
           : esc(this.t("noNext"))}</div>` : ""}
         ${activity !== "idle" ? `<div class="run">
             <span>${esc(this.t(activity))}${target ? ` ${fmt(done)} / ${fmt(target)} ml` : ""}</span>
-            ${on("show_controls") ? `<button class="btn danger" data-act="stop" data-p="${p.n}">${esc(this.t("stop"))}</button>` : ""}
+            ${on("show_controls") && this._control(p) ? `<button class="btn danger" data-act="stop" data-p="${p.n}">${esc(this.t("stop"))}</button>` : ""}
           </div>${progress !== null ? `<div class="bar run-bar"><i style="width:${progress}%"></i></div>` : ""}` : ""}
       </div>`;
   }
@@ -2482,12 +2497,19 @@ class LgalDoserStrategy extends HTMLElement {
         sections: [
           { type: "grid", column_span: 2, cards: [{ type: "custom:lgal-doser-card", device, navigation_path: pumpPath("{pump}") }] },
           { type: "grid", cards: [{ type: "custom:lgal-doser-history-card", device }] },
-          ...(d.controller ? [{ type: "grid", cards: [{ type: "custom:lgal-doser-device-card", device: d.controller }] }] : []),
+          ...(d.controller && d.control !== false ? [{ type: "grid", cards: [{ type: "custom:lgal-doser-device-card", device: d.controller }] }] : []),
         ],
       });
       for (const p of pumps) {
         const card = (type, title) => ({ type: `custom:${type}`, device: p.device_id, title: tr(title) });
-        views.push({
+        // read only: the pump's values and history, no controls
+        views.push(d.control === false ? {
+          title: pumpName(hass, p), path: pumpPath(p.n), subview: true, type: "sections", max_columns: 2,
+          sections: [
+            { type: "grid", cards: [card("lgal-doser-pump-card", "infoTitle")] },
+            { type: "grid", cards: [card("lgal-doser-history-card", "history")] },
+          ],
+        } : {
           title: pumpName(hass, p), path: pumpPath(p.n), subview: true, type: "sections", max_columns: 3,
           sections: [
             { type: "grid", cards: [card("lgal-doser-pump-card", "infoTitle"), card("lgal-doser-manual-card", "manualTitle")] },

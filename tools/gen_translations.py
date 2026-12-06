@@ -95,6 +95,11 @@ ENTITY = {
  "event": {"pump_events": (t("Events", "Ereignisse"), PUMP_EVENTS), "device_events": (t("Events", "Ereignisse"), DEVICE_EVENTS)},
  "update": {"firmware": t("Firmware", "Firmware")},
 }
+# Read only (readonly.py): numbers, selects and times as sensors, switches as binary sensors
+for _src, _dst in (("number", "sensor"), ("select", "sensor"), ("time", "sensor"), ("switch", "binary_sensor")):
+    for _k, _v in ENTITY[_src].items():
+        assert _k not in ENTITY[_dst], f"{_dst}.{_k} exists"
+        ENTITY[_dst][_k] = _v
 
 CODES = {
  "pump_busy": t("The pump is busy.", "Die Pumpe läuft gerade."),
@@ -158,6 +163,8 @@ EXCEPTIONS = {
  "measured_required": t("Enter the measured amount.", "Gib die gemessene Menge an."),
  "container_required": t("Enter the container size or the content.", "Gib Behältergröße oder Inhalt an."),
  "boost_period_required": t("Enter days or doses for the boost.", "Gib Tage oder Dosen für den Boost an."),
+ "read_only": t("Home Assistant may only read this device. Allow control under Settings → Devices & services → LG Aquatic Life → Configure.",
+                 "Home Assistant darf dieses Gerät nur lesen. Erlaube die Steuerung unter Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren."),
  "err_device_error": t("The device refused: {message} ({code})", "Das Gerät hat abgelehnt: {message} ({code})"),
 }
 for code, txt in CODES.items():
@@ -226,13 +233,17 @@ CONFIG = {
   "user": {"title": t("Add an LG Aquatic Life device", "LG-Aquatic-Life-Gerät hinzufügen"),
            "description": t("Address of the device and an API key. Create the key in the device's web interface: Settings → Sign-in → API keys (pro view).",
                             "Adresse des Geräts und ein API-Key. Den Key legst du in der Weboberfläche des Geräts an: Einstellungen → Anmeldung → API-Keys (Pro-Ansicht)."),
-           "data": {"host": t("Address", "Adresse"), "api_key": t("API key", "API-Key")},
+           "data": {"host": t("Address", "Adresse"), "api_key": t("API key", "API-Key"), "control": t("Allow control and settings", "Steuerung und Einstellungen erlauben")},
            "data_description": {"host": t("Host name (e.g. lgal-doser-e4f5.local) or IP address.", "Hostname (z. B. lgal-doser-e4f5.local) oder IP-Adresse."),
-                                "api_key": t("Starts with lgal_. Shown only once when it is created.", "Beginnt mit lgal_. Wird nur beim Anlegen einmal angezeigt.")}},
+                                "api_key": t("Starts with lgal_. Shown only once when it is created.", "Beginnt mit lgal_. Wird nur beim Anlegen einmal angezeigt."),
+                                "control": t("Off = read only: Home Assistant shows every value but doses nothing and changes no setting. Can be changed later under Configure.",
+                             "Aus = nur lesen: Home Assistant zeigt alle Werte, dosiert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar.")}},
   "zeroconf_confirm": {"title": t("LG Aquatic Life device found", "LG-Aquatic-Life-Gerät gefunden"),
            "description": t("{name} was found at {host}. Create an API key at {url} (Settings → Sign-in → API keys, pro view) and enter it here.",
                             "{name} wurde unter {host} gefunden. Lege unter {url} einen API-Key an (Einstellungen → Anmeldung → API-Keys, Pro-Ansicht) und gib ihn hier ein."),
-           "data": {"api_key": t("API key", "API-Key")}},
+           "data": {"api_key": t("API key", "API-Key"), "control": t("Allow control and settings", "Steuerung und Einstellungen erlauben")},
+           "data_description": {"control": t("Off = read only: Home Assistant shows every value but doses nothing and changes no setting. Can be changed later under Configure.",
+                             "Aus = nur lesen: Home Assistant zeigt alle Werte, dosiert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar.")}},
   "reauth_confirm": {"title": t("New API key", "Neuer API-Key"),
            "description": t("The device at {host} refused the API key. Create a new one at {url} and enter it here.",
                             "Das Gerät unter {host} hat den API-Key abgelehnt. Lege unter {url} einen neuen an und gib ihn hier ein."),
@@ -262,6 +273,16 @@ CONFIG = {
  },
 }
 
+OPTIONS = {
+ "step": {
+  "init": {"title": t("Read or control", "Lesen oder steuern"),
+           "description": t("With control, Home Assistant can dose, stop, change schedules and settings and install firmware. Without it, it only reads: the settings show as sensors. The device is set up again with the other entities.",
+                            "Mit Steuerung kann Home Assistant dosieren, stoppen, Zeitpläne und Einstellungen ändern und Firmware installieren. Ohne liest es nur: Die Einstellungen erscheinen als Sensoren. Das Gerät wird dafür mit den anderen Entitäten neu eingerichtet."),
+           "data": {"control": t("Allow control and settings", "Steuerung und Einstellungen erlauben")},
+           "data_description": {"control": t("Off = read only.", "Aus = nur lesen.")}},
+ },
+}
+
 def pick(x, i):
     if isinstance(x, tuple) and len(x) == 2 and all(isinstance(s, str) for s in x): return x[i]
     if isinstance(x, dict): return {k: pick(v, i) for k, v in x.items()}
@@ -288,6 +309,7 @@ def build(i):
         svc[name] = {"name": title[i], "description": desc[i], "fields": {f: {"name": a[i], "description": b[i]} for f, (a, b) in fields.items()}}
     return {
         "config": pick(CONFIG, i),
+        "options": pick(OPTIONS, i),
         "device": {"pump": {"name": ["Pump {number}", "Pumpe {number}"][i]}},
         "entity": ent,
         "exceptions": {k: {"message": v[i]} for k, v in EXCEPTIONS.items()},

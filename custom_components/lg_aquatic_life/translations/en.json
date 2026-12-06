@@ -7,18 +7,24 @@
         "description": "Address of the device and an API key. Create the key in the device's web interface: Settings → Sign-in → API keys (pro view).",
         "data": {
           "host": "Address",
-          "api_key": "API key"
+          "api_key": "API key",
+          "control": "Allow control and settings"
         },
         "data_description": {
           "host": "Host name (e.g. lgal-doser-e4f5.local) or IP address.",
-          "api_key": "Starts with lgal_. Shown only once when it is created."
+          "api_key": "Starts with lgal_. Shown only once when it is created.",
+          "control": "Off = read only: Home Assistant shows every value but doses nothing and changes no setting. Can be changed later under Configure."
         }
       },
       "zeroconf_confirm": {
         "title": "LG Aquatic Life device found",
         "description": "{name} was found at {host}. Create an API key at {url} (Settings → Sign-in → API keys, pro view) and enter it here.",
         "data": {
-          "api_key": "API key"
+          "api_key": "API key",
+          "control": "Allow control and settings"
+        },
+        "data_description": {
+          "control": "Off = read only: Home Assistant shows every value but doses nothing and changes no setting. Can be changed later under Configure."
         }
       },
       "reauth_confirm": {
@@ -54,6 +60,20 @@
       "reconfigure_successful": "Saved.",
       "wrong_device": "Another device answers at this address.",
       "not_lgal": "This is not an LG Aquatic Life device."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Read or control",
+        "description": "With control, Home Assistant can dose, stop, change schedules and settings and install firmware. Without it, it only reads: the settings show as sensors. The device is set up again with the other entities.",
+        "data": {
+          "control": "Allow control and settings"
+        },
+        "data_description": {
+          "control": "Off = read only."
+        }
+      }
     }
   },
   "device": {
@@ -167,6 +187,85 @@
       },
       "heap_free": {
         "name": "Free memory"
+      },
+      "daily_limit": {
+        "name": "Daily limit"
+      },
+      "container_capacity": {
+        "name": "Container size"
+      },
+      "container_content": {
+        "name": "Container content"
+      },
+      "warn_days": {
+        "name": "Container warning (days)"
+      },
+      "low_days": {
+        "name": "Container alarm (days)"
+      },
+      "remind_months": {
+        "name": "Calibration reminder"
+      },
+      "retract_rev": {
+        "name": "Anti-drip retract"
+      },
+      "led_night_brightness": {
+        "name": "LED night brightness"
+      },
+      "dose_amount": {
+        "name": "Dose amount"
+      },
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "auto": "Automatic",
+          "manual_only": "Manual only",
+          "disabled": "Off"
+        }
+      },
+      "speed": {
+        "name": "Speed",
+        "state": {
+          "slow": "Slow",
+          "medium": "Medium",
+          "fast": "Fast"
+        }
+      },
+      "on_empty": {
+        "name": "When the container is empty",
+        "state": {
+          "continue": "Keep dosing",
+          "pause": "Pause"
+        }
+      },
+      "direction": {
+        "name": "Direction",
+        "state": {
+          "cw": "Clockwise",
+          "ccw": "Counter-clockwise"
+        }
+      },
+      "retract": {
+        "name": "Retract",
+        "state": {
+          "off": "Off",
+          "global": "Default",
+          "own": "Own value"
+        }
+      },
+      "manual_during_lock": {
+        "name": "Manual dose during lock time",
+        "state": {
+          "reject": "Reject",
+          "queue": "Wait",
+          "ask": "Ask"
+        }
+      },
+      "led_night_start": {
+        "name": "LED night start"
+      },
+      "led_night_end": {
+        "name": "LED night end"
       }
     },
     "binary_sensor": {
@@ -214,6 +313,12 @@
       },
       "live_connection": {
         "name": "Live connection"
+      },
+      "automatic": {
+        "name": "Schedule"
+      },
+      "led_night_mode": {
+        "name": "LED night mode"
       }
     },
     "number": {
@@ -423,6 +528,9 @@
     },
     "boost_period_required": {
       "message": "Enter days or doses for the boost."
+    },
+    "read_only": {
+      "message": "Home Assistant may only read this device. Allow control under Settings → Devices & services → LG Aquatic Life → Configure."
     },
     "err_device_error": {
       "message": "The device refused: {message} ({code})"

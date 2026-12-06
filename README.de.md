@@ -43,6 +43,15 @@ Home-Assistant-Konfiguration kopieren und neu starten.
 
 Wird der Schlüssel am Gerät gelöscht, fragt Home Assistant nach einem neuen.
 
+**Nur lesen oder steuern.** Beim Hinzufügen wählst du, ob Home Assistant das Gerät **steuern** darf
+(dosieren, stoppen, Schlauch füllen, kalibrieren, Zeitpläne und Einstellungen ändern, Firmware
+installieren). Standard ist aus: Home Assistant **liest** dann nur. Alle Werte bleiben sichtbar, die
+Einstellungen (Betriebsart, Geschwindigkeit, Tageslimit, Behältergröße, …) erscheinen als Sensoren statt
+als Bedienelemente, Aktionen, die etwas ändern, werden abgelehnt, und die Karten zeigen nur Werte (die
+Dashboard-Vorlage lässt die Bedienkarten weg). Ändern jederzeit unter **Einstellungen → Geräte &
+Dienste → LG Aquatic Life → Konfigurieren**; das Gerät wird dann mit den anderen Entitäten neu
+eingerichtet. Vor dieser Option hinzugefügte Geräte behalten die Steuerung.
+
 ## Geräte und Entitäten
 
 Jeder Doser ist ein Gerät, **jeder bestückte Pumpenkopf ein eigenes Untergerät**, benannt wie die

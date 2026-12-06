@@ -17,6 +17,11 @@ class LgalUpdate(LgalEntity, UpdateEntity):
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
 
+    def __init__(self, coordinator, description, pump: int = 0) -> None:
+        super().__init__(coordinator, description, pump)
+        if not coordinator.control:  # read only: shows the versions, installs nothing
+            self._attr_supported_features = UpdateEntityFeature(0)
+
     @property
     def _release(self) -> dict[str, Any]:
         return self.coordinator.data.release or {}

@@ -405,6 +405,7 @@ async def test_config_flow_user(hass: HomeAssistant, mock_device: str) -> None:
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": mock_device, "api_key": "lgal_x"})
     assert result["type"] == "create_entry"
     assert result["result"].unique_id == MAC
+    assert result["result"].options == {"control": False}, "a new device starts read only"
     await hass.async_block_till_done()
     # the same device again
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
@@ -456,3 +457,42 @@ async def test_zeroconf_discovery(hass: HomeAssistant) -> None:
     assert result["type"] == "abort" and result["reason"] == "already_configured"
     assert entry.data["host"] == "192.0.2.10"
     reload.assert_called_once_with(entry.entry_id)
+
+
+async def test_read_only_and_switching_to_control(hass: HomeAssistant, mock_device: str) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=MAC, data={"host": mock_device, "api_key": "lgal_test"},
+                            options={"control": False}, title="Doser")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    domains = {e.domain for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert not domains & {"number", "select", "switch", "text", "time", "button"}, domains
+    # the settings as sensors: same key and value, nothing to change
+    limit = hass.states.get(_eid(hass, "sensor", f"{MAC}_p1_daily_limit"))
+    assert limit.state not in ("unknown", "unavailable") and limit.attributes.get("unit_of_measurement") == "mL"
+    mode = hass.states.get(_eid(hass, "sensor", f"{MAC}_p1_mode"))
+    assert mode.state in mode.attributes["options"]
+    assert hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_led_night_mode")).state in ("on", "off")
+    alarm = hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_alarm"))
+    assert alarm.attributes["control"] is False, "the cards show values only"
+    firmware = hass.states.get(_eid(hass, "update", f"{MAC}_firmware"))
+    assert firmware.attributes["supported_features"] == 0
+    pump1 = entry.runtime_data.coordinator.pump_device_ids[1]
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "dose", {"device_id": pump1, "amount": 1}, blocking=True)
+    assert err.value.translation_key == "read_only"
+    daily = await hass.services.async_call(DOMAIN, "get_daily_history", {"device_id": pump1, "days": 7}, blocking=True, return_response=True)
+    assert "days" in daily
+
+    # Configure: allow control; the device is set up again with its controls
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == "form" and result["data_schema"]({})["control"] is False
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"control": True})
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED and entry.runtime_data.coordinator.control
+    assert registry.async_get_entity_id("number", DOMAIN, f"{MAC}_p1_daily_limit")
+    assert registry.async_get_entity_id("sensor", DOMAIN, f"{MAC}_p1_daily_limit") is None, "the read-only sensor is gone"
+    assert hass.states.get(_eid(hass, "update", f"{MAC}_firmware")).attributes["supported_features"] != 0
+    assert await hass.config_entries.async_unload(entry.entry_id)

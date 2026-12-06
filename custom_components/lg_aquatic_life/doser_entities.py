@@ -468,7 +468,9 @@ BINARY_SENSORS = (
         key="alarm", translation_key="alarm", device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda c, _n: c.device_alarms()["critical"],
         # "doser" lets the dashboard cards find the doser device
-        attrs_fn=lambda c, _n: {"conditions": c.device_alarms()["conditions"], "doser": c.identity.mac},
+        # "control": false = read only, the cards then show values only
+        attrs_fn=lambda c, _n: {"conditions": c.device_alarms()["conditions"], "doser": c.identity.mac,
+                                "control": getattr(c, "control", True)},
     ),
     LgalBinarySensorDescription(
         key="warning", translation_key="warning", device_class=BinarySensorDeviceClass.PROBLEM,

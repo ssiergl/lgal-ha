@@ -19,10 +19,12 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from .api import LgalApi, LgalAuthError, LgalConnectionError, LgalError, LgalSetupRequired
+from .config_flow import control_allowed
 from .const import CARD_FILES, CONF_API_KEY, DOMAIN, FRONTEND_URL, VERSION
 from .entity import async_fix_entity_ids, controller_device_info
 from .frontend_resource import async_ensure_resource, async_remove_resources
 from .models import DeviceType, device_type
+from .readonly import async_remove_other_mode
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -124,6 +126,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool
         )
 
     coordinator = dtype.coordinator(hass, entry, api, identity)
+    coordinator.control = control_allowed(entry)  # off: read only (see readonly.py)
     await coordinator.async_config_entry_first_refresh()
 
     # The device itself first: the pumps are registered as its child devices.
@@ -145,6 +148,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool
         coordinator.pump_device_ids[n] = child.id
     _remove_stale_pumps(hass, entry, coordinator)
 
+    async_remove_other_mode(hass, entry, dtype.entities, coordinator.control)
     entry.runtime_data = LgalRuntime(api=api, coordinator=coordinator, device_type=dtype)
     entry.async_on_unload(coordinator.async_start_live())
     if hasattr(coordinator, "async_shutdown_priming"):

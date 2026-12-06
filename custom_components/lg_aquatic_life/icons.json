@@ -93,6 +93,66 @@
       },
       "since_empty": {
         "default": "mdi:water-alert-outline"
+      },
+      "daily_limit": {
+        "default": "mdi:speedometer"
+      },
+      "container_capacity": {
+        "default": "mdi:bottle-tonic"
+      },
+      "container_content": {
+        "default": "mdi:bottle-tonic-outline"
+      },
+      "warn_days": {
+        "default": "mdi:calendar-alert"
+      },
+      "low_days": {
+        "default": "mdi:calendar-alert"
+      },
+      "remind_months": {
+        "default": "mdi:calendar-refresh"
+      },
+      "retract_rev": {
+        "default": "mdi:rotate-left"
+      },
+      "led_night_brightness": {
+        "default": "mdi:brightness-4"
+      },
+      "dose_amount": {
+        "default": "mdi:eyedropper"
+      },
+      "mode": {
+        "default": "mdi:cog-outline",
+        "state": {
+          "auto": "mdi:calendar-check",
+          "manual_only": "mdi:hand-back-right",
+          "disabled": "mdi:power-off"
+        }
+      },
+      "speed": {
+        "default": "mdi:speedometer-medium",
+        "state": {
+          "slow": "mdi:speedometer-slow",
+          "fast": "mdi:speedometer"
+        }
+      },
+      "direction": {
+        "default": "mdi:rotate-right"
+      },
+      "retract": {
+        "default": "mdi:rotate-left"
+      },
+      "manual_during_lock": {
+        "default": "mdi:lock-clock"
+      },
+      "on_empty": {
+        "default": "mdi:water-off-outline"
+      },
+      "led_night_start": {
+        "default": "mdi:weather-night"
+      },
+      "led_night_end": {
+        "default": "mdi:weather-sunny"
       }
     },
     "binary_sensor": {
@@ -146,6 +206,12 @@
         "state": {
           "on": "mdi:water-off-outline"
         }
+      },
+      "automatic": {
+        "default": "mdi:calendar-check"
+      },
+      "led_night_mode": {
+        "default": "mdi:weather-night"
       }
     },
     "number": {

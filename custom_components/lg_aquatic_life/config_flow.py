@@ -11,13 +11,14 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.const import CONF_HOST
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .api import DeviceIdentity, LgalApi, LgalAuthError, LgalConnectionError, LgalError, LgalSetupRequired
-from .const import CONF_API_KEY, DOMAIN, VENDOR
+from .const import CONF_API_KEY, CONF_CONTROL, DOMAIN, VENDOR
 from .models import device_type
 
 _LOGGER = logging.getLogger(__name__)
@@ -66,12 +67,19 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
                 return identity
         return None
 
-    def _schema(self, defaults: Mapping[str, Any], with_host: bool = True) -> vol.Schema:
+    def _schema(self, defaults: Mapping[str, Any], with_host: bool = True, with_control: bool = False) -> vol.Schema:
         fields: dict[Any, Any] = {}
         if with_host:
             fields[vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, ""))] = str
         fields[vol.Required(CONF_API_KEY)] = str
+        if with_control:  # read only unless chosen
+            fields[vol.Required(CONF_CONTROL, default=bool(defaults.get(CONF_CONTROL, False)))] = bool
         return vol.Schema(fields)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> LgalOptionsFlow:
+        return LgalOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -83,10 +91,11 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=identity.title,
                     data={CONF_HOST: host, CONF_API_KEY: user_input[CONF_API_KEY].strip()},
+                    options={CONF_CONTROL: bool(user_input.get(CONF_CONTROL))},
                     description_placeholders={"name": identity.title},
                 )
         return self.async_show_form(
-            step_id="user", data_schema=self._schema(user_input or {}), errors=errors
+            step_id="user", data_schema=self._schema(user_input or {}, with_control=True), errors=errors
         )
 
     async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
@@ -124,11 +133,12 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=identity.title,
                     data={CONF_HOST: self._host, CONF_API_KEY: user_input[CONF_API_KEY].strip()},
+                    options={CONF_CONTROL: bool(user_input.get(CONF_CONTROL))},
                     description_placeholders={"name": identity.title},
                 )
         return self.async_show_form(
             step_id="zeroconf_confirm",
-            data_schema=self._schema({}, with_host=False),
+            data_schema=self._schema(user_input or {}, with_host=False, with_control=True),
             errors=errors,
             description_placeholders={"name": self._name or self._host, "host": self._host, "url": f"http://{self._host}/"},
         )
@@ -167,3 +177,22 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self._schema(user_input or {CONF_HOST: entry.data[CONF_HOST]}),
             errors=errors,
         )
+
+
+class LgalOptionsFlow(OptionsFlowWithReload):
+    """Read only, or control and settings too (the device is set up again with the other entities)."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, CONF_CONTROL: bool(user_input[CONF_CONTROL])})
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_CONTROL, default=control_allowed(self.config_entry)): bool}
+            ),
+        )
+
+
+def control_allowed(entry: ConfigEntry) -> bool:
+    """May Home Assistant control the device? Entries from before the option keep control."""
+    return bool(entry.options.get(CONF_CONTROL, True))

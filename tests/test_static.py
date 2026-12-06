@@ -16,6 +16,7 @@ import yaml
 from custom_components.lg_aquatic_life.const import CARD_FILES, VERSION
 from custom_components.lg_aquatic_life.coordinator import ERROR_KEYS
 from custom_components.lg_aquatic_life.models import DEVICE_TYPES
+from custom_components.lg_aquatic_life.readonly import read_only_binary_sensors, read_only_sensors
 from custom_components.lg_aquatic_life.services import SCHEMAS
 
 BASE = Path(__file__).parent.parent / "custom_components" / "lg_aquatic_life"
@@ -47,6 +48,11 @@ def _descriptions():
                          "buttons", "texts", "times", "events", "updates"):
             for desc in getattr(ents, platform):
                 yield desc.__class__.__name__, platform, desc
+        # read only: the settings as sensors (readonly.py)
+        for desc in read_only_sensors(ents):
+            yield desc.__class__.__name__, "sensors", desc
+        for desc in read_only_binary_sensors(ents):
+            yield desc.__class__.__name__, "binary_sensors", desc
 
 
 PLATFORM = {
@@ -198,6 +204,16 @@ def test_dashboard_strategy_generates_pump_pages() -> None:
     }
     assert cards[0]["type"] == "custom:lgal-doser-pump-card", "the pump's overview comes first"
     assert all(c["device"] == "dev2" for c in cards)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_dashboard_strategy_read_only() -> None:
+    script = STRATEGY_JS.replace('{ doser: "aa:bb" }, "ok"', '{ doser: "aa:bb", control: false }, "ok"')
+    assert script != STRATEGY_JS
+    out = subprocess.run(["node", "-e", script, str(BASE / "frontend" / CARD_FILES[0])], check=True, capture_output=True, text=True).stdout
+    overview, pump1, _pump2 = json.loads(out)["views"]
+    assert all(c["type"] != "custom:lgal-doser-device-card" for s in overview["sections"] for c in s["cards"])
+    assert [c["type"] for s in pump1["sections"] for c in s["cards"]] == ["custom:lgal-doser-pump-card", "custom:lgal-doser-history-card"]
 
 
 # Every card's visual editor: its fields and display switches, each with a label in both languages.

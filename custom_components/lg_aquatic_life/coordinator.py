@@ -62,6 +62,7 @@ class LgalCoordinator[DataT](DataUpdateCoordinator[DataT]):
         self._ws_waiters: dict[int, asyncio.Future[dict[str, Any]]] = {}
         self._stopping = False
         self.controller_device_id: str | None = None  # set in async_setup_entry
+        self.control = True  # False: read only (the integration's option), set in async_setup_entry
 
     # -- errors -------------------------------------------------------------------------
 

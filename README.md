@@ -55,6 +55,14 @@ Assistant configuration and restart.
 3. The device must have finished its setup wizard; until then the integration says so.
 
 If the key is deleted or replaced on the device, Home Assistant asks for a new one (re-authentication).
+
+**Read only or control.** When adding a device you choose whether Home Assistant may *control* it
+(dose, stop, prime, calibrate, change schedules and settings, install firmware). Off is the default:
+Home Assistant then only **reads** the device. Every value stays visible, the settings (mode, speed,
+daily limit, container size, …) appear as sensors instead of controls, the actions that change something
+are refused, and the cards show values only (the dashboard template leaves out the control cards).
+Change it any time under **Settings → Devices & services → LG Aquatic Life → Configure**; the device
+is then set up again with the other entities. Devices added before this option keep control.
 *Reconfigure* on the integration entry changes address and key. A device added by IP address gets its
 new address from mDNS when DHCP hands out a different one.
 
@@ -196,7 +204,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.4.2
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.5.0
       type: module
 ```
 

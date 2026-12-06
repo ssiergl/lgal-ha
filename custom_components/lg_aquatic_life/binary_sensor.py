@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .entity import LgalEntity, build_entities
+from .readonly import read_only_binary_sensors
 
 
 class LgalBinarySensor(LgalEntity, BinarySensorEntity):
@@ -20,3 +21,5 @@ class LgalBinarySensor(LgalEntity, BinarySensorEntity):
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     rt = entry.runtime_data
     async_add_entities(build_entities(rt.coordinator, rt.device_type.entities.binary_sensors, LgalBinarySensor))
+    if not rt.coordinator.control:  # read only: the switches as binary sensors
+        async_add_entities(build_entities(rt.coordinator, read_only_binary_sensors(rt.device_type.entities), LgalBinarySensor))
