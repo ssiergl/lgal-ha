@@ -38,7 +38,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.6.0";
+const VERSION = "0.6.1";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -603,9 +603,17 @@ const BASE_CSS = `
   }
   dialog::backdrop { background: var(--ha-dialog-scrim-color, var(--mdc-dialog-scrim-color, rgba(0,0,0,.5))); }
   .dtitle { font-size: 1.15em; font-weight: var(--ha-font-weight-medium, 500); margin-bottom: 4px; }
+  .dhead { display: flex; align-items: center; gap: 8px; margin: -8px 0 8px -8px; }
+  .dhead .dtitle { margin-bottom: 0; }
+  .dclose-x { --mdc-icon-size: 24px; padding: 8px; }
   .dhint { font-size: .88em; color: var(--secondary-text-color); margin-bottom: 12px; }
   .dbody { display: flex; flex-direction: column; gap: 8px; }
   .dactions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  /* like Home Assistant's dialogs: the other choices are plain text buttons, the main one is filled;
+     a step with consequences (restart, reset) is red */
+  .dactions .btn:not(.primary):not(.danger) { border-color: transparent; color: var(--primary-color); }
+  .dactions .btn:not(.primary):not(.danger):hover { background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
+  .btn.primary.destructive { background: var(--error-color); border-color: var(--error-color); color: var(--text-primary-color, #fff); }
   button.icon { background: none; border: none; color: inherit; cursor: pointer; padding: 4px; border-radius: 50%; display: inline-flex; }
   button.icon:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
 `;
@@ -630,16 +638,17 @@ class LgalBase extends HTMLElement {
     this._dlg = this.shadowRoot.getElementById("dlg");
     this._root.addEventListener("focusout", () => setTimeout(() => { if (this._deferred) this._render(); }, 0));
     this._dlg.addEventListener("click", (ev) => { // backdrop (the dialog's own padding belongs to the dialog)
-      if (ev.target !== this._dlg) return;
+      if (ev.target !== this._dlg || this._isConfirm(this._dialog)) return; // like Home Assistant: a question stays until answered
       const r = this._dlg.getBoundingClientRect();
-      if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) this._closeDialog();
+      if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) this._dismissDialog();
     });
-    this._dlg.addEventListener("cancel", (ev) => { ev.preventDefault(); this._closeDialog(); }); // Escape
+    this._dlg.addEventListener("cancel", (ev) => { ev.preventDefault(); this._dismissDialog(); }); // Escape = cancel
     for (const host of [this._root, this._dlg]) {
       host.addEventListener("click", (ev) => {
         const el = ev.target.closest && ev.target.closest("[data-act]");
         if (!el || !host.contains(el) || el.disabled) return;
         ev.stopPropagation();
+        if (el.dataset.act === "dlg-x") { this._dismissDialog(); return; }
         this._act(el.dataset.act, el, ev);
       });
       host.addEventListener("keydown", (ev) => {
@@ -762,8 +771,23 @@ class LgalBase extends HTMLElement {
   _renderDialog() {
     if (!this._dialog) return;
     this._dlg.innerHTML = this._dialogHtml();
+    // like Home Assistant's dialogs: a close button at the top left, before the title; a question
+    // (confirmation) has none, only its buttons
+    const title = this._dlg.querySelector(".dtitle");
+    if (title && !this._isConfirm(this._dialog)) {
+      const head = document.createElement("div");
+      head.className = "dhead";
+      head.innerHTML = `<button class="icon dclose-x" data-act="dlg-x" aria-label="${esc(this.t("close"))}" title="${esc(this.t("close"))}"><ha-icon icon="mdi:close"></ha-icon></button>`;
+      title.before(head);
+      head.append(title);
+    }
   }
   _dialogHtml() { return ""; }
+  /** Dialogs that only ask (confirm or not): no close button, a tap next to them does not close them. */
+  static confirmDialogs = [];
+  _isConfirm(kind) { return this.constructor.confirmDialogs.includes(kind); }
+  /** The close button, Escape and (plain dialogs) a tap next to it: the same as "Cancel". */
+  _dismissDialog() { this._closeDialog(); }
   _closeDialog() {
     this._dialog = null;
     this._form = {};
@@ -1091,6 +1115,7 @@ const PUMP_INFO = [
 ];
 
 class LgalDoserPumpCard extends LgalDoserCard {
+  static confirmDialogs = ["catchup"];
   getCardSize() { return 8; }
   static display = ["show_title", "show_alerts", "show_container", "show_refill", "show_dosing_values", "show_container_values", "show_pump_values"];
   static getConfigForm() { return LgalBase.getConfigForm.call(this); }
@@ -1311,6 +1336,7 @@ LgalDoserPumpCard.css = LgalDoserCard.css + `
 class LgalDoserManualCard extends LgalBase {
   // like the device: amount, speed and "Dose"; filling and emptying the tube are in the consumption card
   static display = ["show_title", "show_speed", "show_usage", "confirm"];
+  static confirmDialogs = ["confirm", "ask"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("manualTitle")} · ${pumpName(this._hass, p)}` : this.t("manualTitle")); }
   _configChanged() { this._amount = null; this._tier = null; }
   _signature() {
@@ -1438,8 +1464,8 @@ class LgalDoserManualCard extends LgalBase {
       return `<div class="dtitle">${esc(this.t("askTitle"))}</div>
         <div class="dhint">${esc(text)}</div>
         <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cancel"))}</button>
-          <button class="btn" data-act="lock" data-v="queue">${esc(at ? this.t("askWait", { at }) : this.t("askAfter"))}</button>
-          <button class="btn danger" data-act="lock" data-v="override">${esc(this.t("askOver"))}</button></div>`;
+          <button class="btn danger" data-act="lock" data-v="override">${esc(this.t("askOver"))}</button>
+          <button class="btn primary" data-act="lock" data-v="queue">${esc(at ? this.t("askWait", { at }) : this.t("askAfter"))}</button></div>`;
     }
     const tier = this._tier || val(this._hass, p.ents.speed) || "medium";
     return `<div class="dtitle">${esc(this.t("confirmTitle"))}</div>
@@ -1457,6 +1483,7 @@ class LgalDoserManualCard extends LgalBase {
  */
 class LgalDoserUsageCard extends LgalBase {
   static display = ["show_title", "show_limit", "show_last", "show_total", "show_tube", "show_prime", "show_drain"];
+  static confirmDialogs = ["tube"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("usageTitle")} · ${pumpName(this._hass, p)}` : this.t("usageTitle")); }
   _signature() {
     const p = this._pump();
@@ -1525,7 +1552,7 @@ class LgalDoserUsageCard extends LgalBase {
 
   _dialogHtml() {
     return `<div class="dtitle">${esc(this.t("tubeReset"))}</div><div class="dhint">${esc(this.t("tubeConfirm"))}</div>
-      <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cancel"))}</button><button class="btn primary" data-act="tube-go">${esc(this.t("confirm"))}</button></div>`;
+      <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cancel"))}</button><button class="btn primary destructive" data-act="tube-go">${esc(this.t("confirm"))}</button></div>`;
   }
 }
 
@@ -1650,9 +1677,9 @@ class LgalDoserScheduleCard extends LgalBase {
     const marks = (list, cls) => list.map((x) => `<i class="${cls} ${hm(x.time) < nowMin ? "past" : ""}" style="left:${(hm(x.time) / 1440) * 100}%" title="${esc(x.time)} · ${fmt(x.ml)} ml"></i>`).join("");
     const draftTotal = doses.reduce((a, x) => a + x.ml, 0);
     return `<div class="day">
-        <div class="track">${this._dirty ? marks(deviceSlots, "dev") + marks(doses, "draft") : marks(deviceSlots, "draft")}
-          <span class="cursor" style="left:${(nowMin / 1440) * 100}%"></span></div>
-        <div class="ticks"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+        <div class="track"><div class="lane">${this._dirty ? marks(deviceSlots, "dev") + marks(doses, "draft") : marks(deviceSlots, "draft")}
+          <span class="cursor" style="left:${(nowMin / 1440) * 100}%"></span></div></div>
+        <div class="ticks">${[0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h}</span>`).join("")}</div>
         <div class="hint small">${esc(this.t("todayBar", { ml: fmt(today.ml ?? 0) }))}${this._dirty ? ` · ${esc(this.t("draftBar", { ml: fmt(draftTotal) }))}` : ""}</div>
       </div>`;
   }
@@ -1816,7 +1843,7 @@ class LgalDoserScheduleCard extends LgalBase {
     const step = `step="${grid * 60}"`;
     const foot = (applyable) => `<div id="dprev"></div><div class="dactions">
         ${applyable ? `<button class="btn" data-act="dclose">${esc(this.t("cancel"))}</button><button class="btn primary" data-act="apply">${esc(this.t("apply"))}</button>`
-          : `<button class="btn primary" data-act="dclose">${esc(this.t("doneBtn"))}</button>`}</div>`;
+          : `<button class="btn" data-act="dcancel">${esc(this.t("cancel"))}</button><button class="btn primary" data-act="dclose">${esc(this.t("apply"))}</button>`}</div>`;
     const row = (label, ctl) => `<div class="row"><span>${esc(label)}</span><span class="ctl">${ctl}</span></div>`;
     const chips = (act, cur, items) => `<div class="chips">${items.map(([v, label]) => `<button class="chip ${v === cur ? "on" : ""}" data-act="${act}" data-v="${v}">${esc(label)}</button>`).join("")}</div>`;
     if (this._dialog === "edit") {
@@ -1870,8 +1897,16 @@ class LgalDoserScheduleCard extends LgalBase {
   }
 
   _openDialog(kind, form) {
+    // the editor changes the draft as you type: keep the draft as it was, for "Cancel"
+    this._backup = kind === "edit" && !this._dialog ? { draft: JSON.parse(JSON.stringify(this._draft)), dirty: this._dirty, saved: this._saved } : null;
     super._openDialog(kind, form);
     this._dialogLive();
+  }
+  _dismissDialog() {
+    const b = this._dialog === "edit" ? this._backup : null;
+    this._backup = null;
+    this._closeDialog();
+    if (b) { this._draft = b.draft; this._dirty = b.dirty; this._saved = b.saved; this._render(true); }
   }
   _renderDialog() {
     super._renderDialog();
@@ -1914,7 +1949,8 @@ class LgalDoserScheduleCard extends LgalBase {
       case "day": this._toggleDay(v); this._changed(); return;
       case "eday": this._toggleDay(v); this._changed(true); return;
       case "edit": this._openDialog("edit"); return;
-      case "dclose": this._closeDialog(); return;
+      case "dclose": this._backup = null; this._closeDialog(); return;
+      case "dcancel": this._dismissDialog(); return;
       case "kind": {
         // spread → single times keeps the doses (as the device's own web UI does)
         const spread = d.kind === "spread" ? spreadSlots(d, grid) : [];
@@ -1970,12 +2006,15 @@ class LgalDoserScheduleCard extends LgalBase {
 LgalDoserScheduleCard.css = `
   .toprow { display: flex; justify-content: flex-end; margin-top: -4px; }
   .track { position: relative; height: 26px; border-radius: var(--ha-border-radius-md, 8px); background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); }
-  .track i { position: absolute; top: 4px; width: 3px; height: 18px; margin-left: -1px; border-radius: var(--ha-border-radius-sm, 2px); }
+  /* 0:00 and 24:00 sit inside the bar, clear of its rounded ends; the hours below line up with the marks */
+  .lane { position: absolute; inset: 0 10px; }
+  .track i { position: absolute; top: 4px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: var(--ha-border-radius-sm, 2px); }
   .track i.draft { background: var(--primary-color); }
   .track i.dev { background: var(--secondary-text-color); opacity: .45; top: 2px; height: 22px; }
   .track i.past { opacity: .4; }
-  .track .cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--error-color); }
-  .ticks { display: flex; justify-content: space-between; font-size: .75em; color: var(--secondary-text-color); margin: 2px 0; }
+  .track .cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--error-color); }
+  .ticks { position: relative; height: 1.4em; font-size: .75em; color: var(--secondary-text-color); margin: 2px 10px; }
+  .ticks span { position: absolute; top: 0; transform: translateX(-50%); }
   .wizards { display: flex; flex-wrap: wrap; gap: 8px; }
   .summary { align-items: center; }
   .summary > div { flex: 1; min-width: 200px; }
@@ -2364,6 +2403,7 @@ LgalDoserPumpSettingsCard.css = `
 
 class LgalDoserDeviceCard extends LgalBase {
   static display = ["show_title", "show_controls", "show_led", "show_locks", "show_firmware"];
+  static confirmDialogs = ["restart"];
   static getConfigForm() {
     return cardForm([{ name: "device", selector: { device: { integration: DOMAIN } } }, { name: "title", selector: { text: {} } }],
       this.display, { device: "doserOnly" });
@@ -2501,7 +2541,7 @@ class LgalDoserDeviceCard extends LgalBase {
 
   _dialogHtml() {
     return `<div class="dtitle">${esc(this.t("restart").replace("…", ""))}</div><div class="dhint">${esc(this.t("restartConfirm"))}</div>
-      <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cancel"))}</button><button class="btn primary" data-act="restart-go">${esc(this.t("confirm"))}</button></div>`;
+      <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cancel"))}</button><button class="btn primary destructive" data-act="restart-go">${esc(this.t("confirm"))}</button></div>`;
   }
 }
 

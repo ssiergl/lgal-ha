@@ -286,3 +286,44 @@ def test_container_edit_in_the_pump_overview(page: Page, ha: HomeAssistant) -> N
     expect(dialog).not_to_have_attribute("open", "")
     page.wait_for_timeout(300)
     assert calls == []
+
+
+def test_dialogs_follow_home_assistant(page: Page, ha: HomeAssistant) -> None:
+    """A form has a close button at the top left and closes by a tap next to it; a question has neither, only its buttons."""
+    ha.show(page, [{"type": "custom:lgal-doser-pump-card"}, {"type": "custom:lgal-doser-manual-card"}])
+    card = page.locator("lgal-doser-pump-card")
+    dialog = card.locator("dialog#dlg")
+    card.locator('button[data-act="ct-edit"]').click()
+    expect(dialog).to_have_attribute("open", "")
+    expect(dialog.locator('.dhead button[data-act="dlg-x"] + .dtitle')).to_be_visible()  # X before the title
+    expect(dialog.locator('button[data-act="cancel"]')).to_be_visible()
+    dialog.locator('button[data-act="dlg-x"]').click()
+    expect(dialog).not_to_have_attribute("open", "")
+    card.locator('button[data-act="ct-edit"]').click()
+    page.mouse.click(5, 5)  # next to the dialog
+    expect(dialog).not_to_have_attribute("open", "")
+
+    manual = page.locator("lgal-doser-manual-card")
+    manual.locator('input[data-f="amount"]').fill("0.1")
+    manual.locator('button[data-act="confirm"]').click()
+    question = manual.locator("dialog#dlg")
+    expect(question).to_have_attribute("open", "")
+    expect(question.locator('[data-act="dlg-x"]')).to_have_count(0)
+    page.mouse.click(5, 5)
+    expect(question).to_have_attribute("open", "")  # a question stays until answered
+    question.locator('button[data-act="cancel"]').click()
+    expect(question).not_to_have_attribute("open", "")
+
+
+def test_schedule_editor_cancel_keeps_the_plan(page: Page, ha: HomeAssistant) -> None:
+    """"Cancel" in the schedule editor drops what was changed in it; the card has no unsaved changes then."""
+    ha.show(page, [{"type": "custom:lgal-doser-schedule-card"}])
+    card = page.locator("lgal-doser-schedule-card")
+    card.locator('button[data-act="edit"]').click()
+    dialog = card.locator("dialog#dlg")
+    expect(dialog.locator('.dhead [data-act="dlg-x"]')).to_be_visible()
+    dialog.locator('[data-act="kind"][data-v="none"]').click()
+    expect(card.locator(".badge.dirty")).to_be_visible()
+    dialog.locator('button[data-act="dcancel"]').click()
+    expect(dialog).not_to_have_attribute("open", "")
+    expect(card.locator(".badge.dirty")).to_have_count(0)
