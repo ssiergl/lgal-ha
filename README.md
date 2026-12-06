@@ -204,7 +204,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.6.2
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.6.3
       type: module
 ```
 
@@ -213,6 +213,14 @@ buttons and fields come from your Home Assistant theme, and so do the font sizes
 rounding of corners and the dialog's backdrop (`--ha-font-size-*`, `--ha-font-weight-*`,
 `--ha-border-radius-*`): the text size set in the user profile applies to the cards too. The texts
 follow the user's language (German or English).
+
+The input fields look like Home Assistant's own and take their fill from `card-background-color`,
+as Home Assistant's fields do. A theme with see-through cards can give them a fill of their own:
+
+```yaml
+    lgal-input-background-color: "rgba(0, 0, 0, 0.2)"
+    lgal-input-background-color-hover: "rgba(0, 0, 0, 0.3)"
+```
 
 ### Dashboard template
 

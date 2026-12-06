@@ -38,7 +38,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.6.2";
+const VERSION = "0.6.3";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -547,21 +547,31 @@ const BASE_CSS = `
   .section { font-weight: var(--ha-font-weight-medium, 500); margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
   .section:first-child { border-top: none; padding-top: 0; margin-top: 0; }
   /* fields like Home Assistant's own compact outlined field (ha-input appearance="outlined" without a
-     label): the same theme variables, so a theme changes them exactly as it changes Home Assistant's */
+     label): the same theme variables, so a theme changes them exactly as it changes Home Assistant's.
+     A theme with see-through cards can give the fields their own fill: lgal-input-background-color(-hover) */
   input:not([type=checkbox]), select {
     font: inherit; font-size: var(--ha-font-size-m, 14px); color: var(--primary-text-color); min-width: 0; box-sizing: border-box;
-    height: 32px; padding: 0 var(--ha-space-2, 8px); background-color: var(--card-background-color, transparent);
+    height: 32px; padding: 0 var(--ha-space-2, 8px);
+    background-color: var(--lgal-input-background-color, var(--card-background-color, transparent));
     border: 1px solid var(--ha-color-border-neutral-quiet, var(--divider-color, rgba(127,127,127,.4)));
     border-radius: var(--ha-border-radius-md, 8px); transition: border-color .15s ease-in-out, background-color .15s ease-in-out;
   }
   input:not([type=checkbox]):hover, select:hover {
-    background-color: var(--ha-color-form-background-hover, var(--card-background-color, transparent));
+    background-color: var(--lgal-input-background-color-hover, var(--ha-color-form-background-hover, var(--card-background-color, transparent)));
     border-color: var(--ha-color-border-neutral-normal, var(--secondary-text-color));
   }
   input:focus, select:focus, input:focus:hover, select:focus:hover { outline: none; border-color: var(--primary-color); }
   input:disabled, select:disabled { background-color: var(--ha-color-form-background-disabled, transparent); opacity: .6; }
   input::placeholder { color: var(--ha-color-neutral-60, var(--secondary-text-color)); }
   input.bad, input.bad:hover { border-color: var(--ha-color-border-danger-normal, var(--error-color)); }
+  /* the arrow of Home Assistant's select (menu-down) at its distance from the edge, not the browser's */
+  select {
+    -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 30px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ha-color-text-secondary, var(--secondary-text-color)) 50%),
+      linear-gradient(135deg, var(--ha-color-text-secondary, var(--secondary-text-color)) 50%, transparent 50%);
+    background-position: right 15px center, right 10px center; background-size: 5px 5px; background-repeat: no-repeat;
+  }
+  select:disabled { cursor: default; }
   select option { background: var(--card-background-color, #fff); color: var(--primary-text-color); }
   input.num { width: 6.5em; text-align: right; }
   input.short { width: 4.5em; text-align: right; }

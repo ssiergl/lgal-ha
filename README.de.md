@@ -132,6 +132,14 @@ Start- und Speichern-Tasten, die Kalibrierschritte), bleibt immer.
 Alle Karten haben einen visuellen Editor, finden Doser und Pumpen selbst, nehmen Farben, Flächen und
 Bedienelemente aus dem Theme und sprechen Deutsch oder Englisch je nach Sprache des Benutzers.
 
+Die Eingabefelder sehen aus wie die von Home Assistant und nehmen wie diese `card-background-color` als
+Fläche. Ein Theme mit durchscheinenden Karten kann ihnen eine eigene Fläche geben:
+
+```yaml
+    lgal-input-background-color: "rgba(0, 0, 0, 0.2)"
+    lgal-input-background-color-hover: "rgba(0, 0, 0, 0.3)"
+```
+
 ## REST/WebSocket oder MQTT?
 
 Der Doser kann auch an einen MQTT-Broker senden, mit *Home-Assistant-Discovery*. Das ist der Weg ohne
