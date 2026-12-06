@@ -38,7 +38,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.6.1";
+const VERSION = "0.6.2";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -546,12 +546,22 @@ const BASE_CSS = `
   .ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
   .section { font-weight: var(--ha-font-weight-medium, 500); margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
   .section:first-child { border-top: none; padding-top: 0; margin-top: 0; }
-  input, select {
-    font: inherit; color: var(--primary-text-color); background: transparent; min-width: 0; box-sizing: border-box;
-    border: 1px solid var(--divider-color, rgba(127,127,127,.4)); border-radius: var(--ha-border-radius-md, 8px); padding: 6px 8px;
+  /* fields like Home Assistant's own compact outlined field (ha-input appearance="outlined" without a
+     label): the same theme variables, so a theme changes them exactly as it changes Home Assistant's */
+  input:not([type=checkbox]), select {
+    font: inherit; font-size: var(--ha-font-size-m, 14px); color: var(--primary-text-color); min-width: 0; box-sizing: border-box;
+    height: 32px; padding: 0 var(--ha-space-2, 8px); background-color: var(--card-background-color, transparent);
+    border: 1px solid var(--ha-color-border-neutral-quiet, var(--divider-color, rgba(127,127,127,.4)));
+    border-radius: var(--ha-border-radius-md, 8px); transition: border-color .15s ease-in-out, background-color .15s ease-in-out;
   }
-  input:focus, select:focus { outline: none; border-color: var(--primary-color); }
-  input.bad { border-color: var(--error-color); }
+  input:not([type=checkbox]):hover, select:hover {
+    background-color: var(--ha-color-form-background-hover, var(--card-background-color, transparent));
+    border-color: var(--ha-color-border-neutral-normal, var(--secondary-text-color));
+  }
+  input:focus, select:focus, input:focus:hover, select:focus:hover { outline: none; border-color: var(--primary-color); }
+  input:disabled, select:disabled { background-color: var(--ha-color-form-background-disabled, transparent); opacity: .6; }
+  input::placeholder { color: var(--ha-color-neutral-60, var(--secondary-text-color)); }
+  input.bad, input.bad:hover { border-color: var(--ha-color-border-danger-normal, var(--error-color)); }
   select option { background: var(--card-background-color, #fff); color: var(--primary-text-color); }
   input.num { width: 6.5em; text-align: right; }
   input.short { width: 4.5em; text-align: right; }
@@ -560,7 +570,7 @@ const BASE_CSS = `
   .unit { color: var(--secondary-text-color); font-size: .9em; min-width: 1.6em; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
   .chip {
-    font: inherit; font-size: .9em; border: 1px solid var(--divider-color, rgba(127,127,127,.5)); border-radius: var(--ha-border-radius-pill, 16px);
+    font: inherit; font-size: .9em; border: 1px solid var(--ha-color-border-neutral-quiet, var(--divider-color, rgba(127,127,127,.5))); border-radius: var(--ha-border-radius-pill, 16px);
     padding: 4px 12px; background: none; color: var(--primary-text-color); cursor: pointer; line-height: 1.4;
   }
   .chip.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
