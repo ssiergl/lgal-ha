@@ -144,7 +144,7 @@ def test_card_files_exist_and_carry_the_version() -> None:
         assert f'const VERSION = "{VERSION}"' in text
         for tag in (
             "lgal-doser-card", "lgal-doser-pump-card", "lgal-doser-manual-card", "lgal-doser-schedule-card", "lgal-doser-boost-card",
-            "lgal-doser-calibration-card", "lgal-doser-pump-settings-card", "lgal-doser-device-card",
+            "lgal-doser-calibration-card", "lgal-doser-usage-card", "lgal-doser-pump-settings-card", "lgal-doser-device-card",
             "lgal-doser-history-card", "ll-strategy-dashboard-lgal-doser",
         ):
             assert f'"{tag}"' in text, tag
@@ -200,7 +200,7 @@ def test_dashboard_strategy_generates_pump_pages() -> None:
     cards = [c for section in pump2["sections"] for c in section["cards"]]
     assert {c["type"] for c in cards} == {
         f"custom:lgal-doser-{k}-card"
-        for k in ("pump", "manual", "boost", "schedule", "history", "pump-settings", "calibration")
+        for k in ("pump", "manual", "boost", "schedule", "history", "pump-settings", "calibration", "usage")
     }
     assert cards[0]["type"] == "custom:lgal-doser-pump-card", "the pump's overview comes first"
     assert all(c["device"] == "dev2" for c in cards)
@@ -239,7 +239,7 @@ process.stdout.write(JSON.stringify(out));
 def test_card_editors_have_display_switches_and_labels() -> None:
     card = BASE / "frontend" / CARD_FILES[0]
     forms = json.loads(subprocess.run(["node", "-e", EDITOR_JS, str(card)], check=True, capture_output=True, text=True).stdout)
-    assert len(forms) == 9, sorted(forms)
+    assert len(forms) == 10, sorted(forms)
     for tag, fields in forms.items():
         assert any(k.startswith("show_") for k in fields), f"{tag}: no display switches"
         for name, label in fields.items():

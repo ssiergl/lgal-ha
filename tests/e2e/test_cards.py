@@ -78,6 +78,7 @@ EDITORS = {
     "lgal-doser-schedule-card": ("show_title", ".hdr .title"),
     "lgal-doser-boost-card": ("show_title", ".hdr .title"),
     "lgal-doser-calibration-card": ("show_title", ".hdr .title"),
+    "lgal-doser-usage-card": ("show_drain", '[data-hold="drain"]'),
     "lgal-doser-pump-settings-card": ("show_title", ".hdr .title"),
     "lgal-doser-device-card": ("show_title", ".hdr .title"),
     "lgal-doser-history-card": ("show_title", ".hdr .title"),
@@ -129,8 +130,8 @@ def test_editor_display_switches(page: Page, ha: HomeAssistant, tag: str) -> Non
 # -- 4. manual dosing without asking -------------------------------------------------------------
 
 
-def _dose_calls(page: Page) -> list[dict]:
-    """The lg_aquatic_life.dose calls the page sends over Home Assistant's websocket."""
+def _dose_calls(page: Page, service: str = "dose") -> list[dict]:
+    """The lg_aquatic_life.<service> calls the page sends over Home Assistant's websocket."""
     calls: list[dict] = []
 
     def frame(payload: str | bytes) -> None:
@@ -139,7 +140,7 @@ def _dose_calls(page: Page) -> list[dict]:
         except (TypeError, ValueError):
             return
         for m in msg if isinstance(msg, list) else [msg]:
-            if m.get("type") == "call_service" and m.get("domain") == "lg_aquatic_life" and m.get("service") == "dose":
+            if m.get("type") == "call_service" and m.get("domain") == "lg_aquatic_life" and m.get("service") == service:
                 calls.append(m.get("service_data") or {})
 
     page.on("websocket", lambda ws: ws.on("framesent", frame))
@@ -193,6 +194,7 @@ def test_overview_opens_the_pump_page_and_back(page: Page, ha: HomeAssistant) ->
     expect(page).to_have_url(re.compile(rf"/{STRATEGY_DASHBOARD}/pump-2$"))
     expect(page.locator("lgal-doser-pump-card .pump .name")).to_have_text(name)  # the pump's own page
     expect(page.locator("lgal-doser-manual-card ha-card")).to_be_visible()
+    expect(page.locator("lgal-doser-usage-card ha-card")).to_be_visible()
 
     page.locator("hui-root ha-icon-button-arrow-prev").click()
     expect(page).to_have_url(re.compile(rf"/{STRATEGY_DASHBOARD}/doser$"))
@@ -240,3 +242,47 @@ def test_container_percent_stays_white(page: Page, ha: HomeAssistant) -> None:
     expect(pct).to_be_visible()
     page.evaluate("() => document.documentElement.style.setProperty('--text-primary-color', '#000')")
     assert pct.evaluate("(el) => getComputedStyle(el).color") == "rgb(255, 255, 255)"
+
+
+# -- 6. like the device's web interface: consumption card, container in the overview ---------------
+
+
+def test_fill_and_empty_are_in_the_consumption_card(page: Page, ha: HomeAssistant) -> None:
+    """Fill / empty and "Pump tube replaced" sit in their own card, no longer in manual dosing or settings."""
+    ha.show(page, [{"type": "custom:lgal-doser-manual-card"}, {"type": "custom:lgal-doser-pump-settings-card"},
+                   {"type": "custom:lgal-doser-usage-card"}])
+    usage = page.locator("lgal-doser-usage-card")
+    expect(usage.locator('[data-hold="prime"]')).to_be_visible()
+    expect(usage.locator('[data-hold="drain"]')).to_be_visible()
+    expect(usage.locator(".kv")).to_have_count(4)  # daily limit, last run, total, pump tube
+    expect(page.locator("lgal-doser-manual-card ha-card")).to_be_visible()
+    expect(page.locator("lgal-doser-manual-card [data-hold]")).to_have_count(0)
+    expect(page.locator("lgal-doser-pump-settings-card ha-card")).to_be_visible()
+    expect(page.locator('lgal-doser-pump-settings-card [data-act="tube"], lgal-doser-pump-settings-card [data-act="refill"]')).to_have_count(0)
+
+    usage.locator('button[data-act="tube"]').click()
+    dialog = usage.locator("dialog#dlg")
+    expect(dialog).to_have_attribute("open", "")
+    expect(dialog.locator('button[data-act="tube-go"]')).to_be_visible()
+    dialog.locator('button[data-act="cancel"]').click()
+    expect(dialog).not_to_have_attribute("open", "")
+
+
+def test_container_edit_in_the_pump_overview(page: Page, ha: HomeAssistant) -> None:
+    """"Edit" under the container opens size and content; more content than the container is refused in the dialog."""
+    calls = _dose_calls(page, "set_container")
+    ha.show(page, [{"type": "custom:lgal-doser-pump-card"}])
+    card = page.locator("lgal-doser-pump-card")
+    expect(card.locator('.ct-actions button[data-act="ct-edit"]')).to_be_visible()
+    card.locator('button[data-act="ct-edit"]').click()
+    dialog = card.locator("dialog#dlg")
+    expect(dialog).to_have_attribute("open", "")
+    dialog.locator('input[data-f="cap"]').fill("100")
+    dialog.locator('input[data-f="rem"]').fill("150")
+    dialog.locator('button[data-act="ct-save"]').click()
+    expect(dialog.locator(".error")).to_be_visible()
+    expect(dialog).to_have_attribute("open", "")
+    dialog.locator('button[data-act="cancel"]').click()
+    expect(dialog).not_to_have_attribute("open", "")
+    page.wait_for_timeout(300)
+    assert calls == []

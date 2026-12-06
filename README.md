@@ -204,7 +204,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.5.5
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.6.0
       type: module
 ```
 
@@ -217,9 +217,9 @@ follow the user's language (German or English).
 ### Dashboard template
 
 **Settings → Dashboards → Add dashboard → LGAL Doser** creates a dashboard that builds itself: per
-doser an overview (containers, history, device) and per pump a **sub page** that starts with the pump's overview
-(container and every value) followed by its cards (dosing, schedule, boost, pump settings, calibration,
-history). A tap on a container opens the pump's page; the
+doser an overview (containers, history, device) and per pump a **sub page** laid out like the device's own
+pump page: on the left the pump's overview (container and every value), schedule, boost and consumption; on the
+right manual dosing, calibration and pump settings; the history below. A tap on a container opens the pump's page; the
 back arrow returns, as everywhere in Home Assistant. New pumps show up by themselves. To change the
 layout, use *Take control* in the dashboard's menu (from then on it is an ordinary dashboard). In YAML:
 
@@ -261,12 +261,13 @@ buttons, the calibration steps) always stay.
 | Card | Switches |
 |---|---|
 | Overview | max. pumps per row, alarms and warnings, icons, operating mode and *Paused*, stop buttons, ml scale, amount left, range, today, next dose |
-| Pump overview | title, alarms and warnings, container, values: dosing / container / pump |
-| Manual dosing | title, speed, dosed today and daily limit, ask before dosing (`confirm`), fill / empty the tube |
+| Pump overview | title, alarms and warnings, container, *Refilled* and *Edit*, values: dosing / container / pump |
+| Manual dosing | title, speed, dosed today and daily limit, ask before dosing (`confirm`) |
+| Consumption | title, daily limit, last run, dosed in total, pump tube (with *Pump tube replaced*), fill, empty |
 | Schedule | title, 24 h bar, wizards, weekdays, after a power cut |
 | Boost | title, explanation, preview from the device |
 | Calibration | title, calibration status |
-| Pump settings | title, name, mode, speed, daily limit, container, warning thresholds, calibration reminder, pump tube, advanced |
+| Pump settings | title, name, mode, speed, daily limit, container (at an empty container), warning thresholds, calibration reminder, advanced |
 | Device | title, stop / restart, LED night mode, lock times, firmware |
 | History | title, choice of days, legend |
 
@@ -278,12 +279,13 @@ arrange them yourself, e.g. in a sub view (`subview: true`) per pump.
 
 | Card | What it does |
 |---|---|
-| `custom:lgal-doser-pump-card` | **Pump overview**: the container as on the overview card, the pump's alarms and warnings, and every value of the pump in groups (dosing, container, pump); a tap on a line opens the entity. The first card of the pump pages. |
-| `custom:lgal-doser-manual-card` | **Manual dosing**: amount, speed, a confirmation before the pump starts, progress and stop; **fill** and **empty** the tube by holding a button. During a lock time with the policy *ask* it asks whether to dose afterwards or anyway; while an empty container pauses the pump, dosing is locked. |
+| `custom:lgal-doser-pump-card` | **Pump overview**: the container as on the overview card with *Refilled* and *Edit* (container size and content now) below it, as on the device; the pump's alarms and warnings, and every value of the pump in groups (dosing, container, pump); a tap on a line opens the entity. After a refill with an amount since empty it offers to **make it up as a boost** (as the device's web interface does; *Adjust…* fills the boost card). The first card of the pump pages. |
+| `custom:lgal-doser-manual-card` | **Manual dosing**: amount, speed, a confirmation before the pump starts, progress and stop. During a lock time with the policy *ask* it asks whether to dose afterwards or anyway; while an empty container pauses the pump, dosing is locked. |
+| `custom:lgal-doser-usage-card` | **Consumption**, like the device's *Usage* card: daily limit, last run (what, how much, result), dosed in total, pump tube hours with a wear bar; **fill** and **empty** the tube by holding a button; *Pump tube replaced* (resets the counter, then fill and calibrate). |
 | `custom:lgal-doser-schedule-card` | **Dosing schedule**: today's doses on a 24 h bar, the wizards *New schedule…*, *Adjust total amount…* and *Change number of doses…*, a summary, the active weekdays (tap to switch a day on or off) and *Edit…* for the full plan (daily amount spread over N doses or up to 24 single times; daily, weekdays or every N days; behaviour after a power cut). Changes stay a draft until *Save schedule*; the device checks the plan against the daily limit, the lock times and the run time of each dose, and a refusal is shown in the card. |
 | `custom:lgal-doser-boost-card` | **Boost**: extra amount over 1–30 days or the next 1–100 doses (days for a plan that runs every day, doses otherwise), with the device's preview of the doses it covers, the share per dose and its end; warns when a single dose would get it all or the daily limit is exceeded; a running boost shows the rest, end and doses left and can be ended. |
 | `custom:lgal-doser-calibration-card` | **Calibration wizard**: prime the tube, hold the outlet into a measuring cup, run the target amount, enter what is in the cup, apply or discard. |
-| `custom:lgal-doser-pump-settings-card` | **Pump settings**: name, mode (automatic / manual only / off), speed, daily limit, container size and content, *Refilled*, what happens at an empty container (keep dosing / pause), warning and alarm thresholds in days, calibration reminder, pump tube running time and *Pump tube replaced*, and (when their entities are enabled) direction and anti-drip retract. Every change is applied at once. After a refill with an amount since empty it offers to **make it up as a boost** (as the device's web interface does; *Adjust…* fills the boost card). |
+| `custom:lgal-doser-pump-settings-card` | **Pump settings**: name, mode (automatic / manual only / off), speed, daily limit, what happens at an empty container (keep dosing / pause), warning and alarm thresholds in days, calibration reminder, and (when their entities are enabled) direction and anti-drip retract. Every change is applied at once. Container size, content and *Refilled* are in the pump overview, the pump tube in the consumption card. |
 
 ```yaml
 type: custom:lgal-doser-schedule-card

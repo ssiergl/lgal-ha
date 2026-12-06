@@ -88,7 +88,8 @@ ist ein Ereignis der Ereignis-Entitäten und ein `lg_aquatic_life_event` auf dem
 
 Am einfachsten: **Einstellungen → Dashboards → Dashboard hinzufügen → LGAL Doser**. Das Dashboard
 baut sich selbst: je Doser eine Übersicht (Behälter, Historie, Gerät) und je Pumpe eine
-**Unterseite**, zuerst mit der Übersicht der Pumpe (Behälter und alle Werte), dann ihren Karten. Tippen auf einen Behälter öffnet die Seite der Pumpe, der
+**Unterseite**, aufgebaut wie die Pumpenseite des Geräts: links Übersicht der Pumpe (Behälter und alle Werte), Dosierplan,
+Boost und Verbrauch, rechts manuelle Dosierung, Kalibrierung und Einstellungen, darunter die Historie. Tippen auf einen Behälter öffnet die Seite der Pumpe, der
 Zurück-Pfeil führt zurück – wie überall in Home Assistant. Neue Pumpen erscheinen von selbst; wer
 das Layout ändern will, nimmt im Dashboard-Menü *Kontrolle übernehmen*. In YAML:
 `strategy: {type: custom:lgal-doser}`.
@@ -110,19 +111,20 @@ eigene Unterseite je Pumpe:
 
 | Karte | Inhalt |
 |---|---|
-| `custom:lgal-doser-pump-card` | Übersicht einer Pumpe: Behälter wie auf der Übersichtskarte, Alarme und Warnungen, alle Werte nach Dosierung, Behälter und Pumpe; Tippen auf eine Zeile öffnet die Entität. Erste Karte der Pumpenseiten |
-| `custom:lgal-doser-manual-card` | Manuelle Dosierung (Menge, Geschwindigkeit, Bestätigung, Stopp), Schlauch füllen und leeren per Halten; bei „Nachfragen“ in einer Sperrzeit: „Danach dosieren“ oder „Trotzdem dosieren“ |
+| `custom:lgal-doser-pump-card` | Übersicht einer Pumpe: Behälter wie auf der Übersichtskarte, darunter „Nachgefüllt“ und „Ändern“ (Behältergröße, Inhalt jetzt) wie am Gerät; Alarme und Warnungen, alle Werte nach Dosierung, Behälter und Pumpe; Tippen auf eine Zeile öffnet die Entität. Nach dem Auffüllen das Angebot, die fehlende Menge als Boost nachzuholen. Erste Karte der Pumpenseiten |
+| `custom:lgal-doser-manual-card` | Manuelle Dosierung (Menge, Geschwindigkeit, Bestätigung, Stopp); bei „Nachfragen“ in einer Sperrzeit: „Danach dosieren“ oder „Trotzdem dosieren“ |
+| `custom:lgal-doser-usage-card` | Verbrauch wie die gleichnamige Karte am Gerät: Tageslimit, letzter Lauf, insgesamt dosiert, Pumpenschlauch (Stunden und Verschleiß), Schlauch füllen und leeren per Halten, „Pumpenschlauch getauscht“ |
 | `custom:lgal-doser-schedule-card` | Dosierplan: 24-h-Balken, Assistenten (Neuer Zeitplan, Gesamtmenge, Anzahl Dosierungen), Wochentage zum Antippen, Editor (Tagesmenge verteilen oder Einzelzeiten, Tage, Stromausfall), speichern |
 | `custom:lgal-doser-boost-card` | Boost über Tage (Plan täglich) oder Dosierungen (sonst), mit Vorschau vom Gerät (Dosen, Anteil je Dosis, Ende), Warnung bei nur einer Dosis oder über dem Tageslimit; laufenden Boost beenden |
 | `custom:lgal-doser-calibration-card` | Kalibrier-Assistent Schritt für Schritt |
-| `custom:lgal-doser-pump-settings-card` | Name, Betriebsart, Geschwindigkeit, Tageslimit, Behälter, „Bei leerem Behälter“, Schwellen, Erinnerung, Pumpenschlauch; nach dem Auffüllen das Angebot, die fehlende Menge als Boost nachzuholen |
+| `custom:lgal-doser-pump-settings-card` | Name, Betriebsart, Geschwindigkeit, Tageslimit, „Bei leerem Behälter“, Schwellen, Erinnerung, Erweitert; Behälter und Pumpenschlauch stehen in der Übersicht und im Verbrauch |
 | `custom:lgal-doser-device-card` | (Doser) Neustart, Nachtmodus der Status-LED, Sperrzeiten (ablehnen / warten / nachfragen), Firmware |
 | `custom:lgal-doser-history-card` | dosierte ml je Tag und Pumpe als Balken oder Linien (`chart: lines`), 7/14/30/60/90 Tage |
 
 **Was eine Karte zeigt:** Im Editor jeder Karte gibt es den Bereich **Anzeige** mit einem Schalter für
 jeden Teil, der wegfallen darf, alle standardmäßig an (`show_…: false` in YAML): z. B. Titel, Alarme,
-ml-Skala, Reichweite, nächste Dosis (Übersicht), die Wertegruppen (Pumpen-Übersicht), Geschwindigkeit,
-Nachfrage vor dem Dosieren, Schlauch füllen/leeren (Manuell), 24-h-Balken, Assistenten, Wochentage
+ml-Skala, Reichweite, nächste Dosis (Übersicht), „Nachgefüllt“/„Ändern“ und die Wertegruppen (Pumpen-Übersicht), Geschwindigkeit,
+Nachfrage vor dem Dosieren (Manuell), Tageslimit, letzter Lauf, Pumpenschlauch, Füllen, Leeren (Verbrauch), 24-h-Balken, Assistenten, Wochentage
 (Dosierplan), Erklärung und Vorschau (Boost), Kalibrierstatus, jeden Abschnitt der Pumpeneinstellungen
 und der Gerätekarte, Tagesauswahl und Legende (Historie). Was eine Karte zum Arbeiten braucht (Mengen,
 Start- und Speichern-Tasten, die Kalibrierschritte), bleibt immer.

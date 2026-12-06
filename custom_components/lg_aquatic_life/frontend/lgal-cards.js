@@ -16,12 +16,13 @@
  *
  *   One card per task, for one pump (device: the pump device, or the doser plus "pump: 2";
  *   without either the first pump of the first doser):
- *   type: custom:lgal-doser-pump-card          everything about the pump: container and every value
- *   type: custom:lgal-doser-manual-card        manual dose (amount, speed), prime / drain by holding
+ *   type: custom:lgal-doser-pump-card          everything about the pump: container (refilled, edit) and every value
+ *   type: custom:lgal-doser-manual-card        manual dose (amount, speed)
  *   type: custom:lgal-doser-schedule-card      dosing schedule: 24 h bar, wizards, editor, days
  *   type: custom:lgal-doser-boost-card         boost over days or doses, with the device's preview
  *   type: custom:lgal-doser-calibration-card   calibration wizard
- *   type: custom:lgal-doser-pump-settings-card name, mode, speed, limit, container, pump tube, …
+ *   type: custom:lgal-doser-usage-card         consumption: limit, last run, total, pump tube; fill / empty by holding
+ *   type: custom:lgal-doser-pump-settings-card name, mode, speed, limit, empty container, thresholds, …
  *   type: custom:lgal-doser-device-card        (doser) LED night mode, lock times, restart, firmware
  *   type: custom:lgal-doser-history-card       dosed ml per day and pump (7 to 90 days)
  *
@@ -37,7 +38,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.5.5";
+const VERSION = "0.6.0";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -123,6 +124,14 @@ const TEXTS = {
     calStep3: "Run the calibration", calTarget: "Target amount", calStart: "Start calibration run",
     calMeasuredQ: "How much is in the measuring cup?", calMeasured: "Measured", calApply: "Apply", calDiscard: "Discard",
     calRate: "{v} ml per revolution",
+    // consumption (like the device's own "Usage" card)
+    usageTitle: "Consumption", lastRun: "Last run", totalDosed: "Dosed in total", lastNone: "–",
+    run_dosing: "Dose", run_priming: "Fill", run_calibrating: "Calibration", run_draining: "Empty",
+    holdHint: "Runs while you hold the button (at most 60 s). To empty, take the tube end out of the aquarium first.",
+    tubeReset: "Pump tube replaced", tubeResetOk: "Pump tube counter reset – please fill and calibrate again.",
+    // container in the overview
+    refillBtn: "Refilled", editContainer: "Edit", containerEditTitle: "Container", contentNow: "Content now", save: "Save",
+    pContainer: "The content cannot be larger than the container.",
     // settings
     settingsTitle: "Pump settings", name: "Name", mode: "Mode", dailyLimit: "Daily limit", zeroOff: "0 = off",
     container: "Container", capacity: "Size", capacityHint: "0 = do not track", content: "Content", refilled: "Refilled",
@@ -176,6 +185,7 @@ const TEXTS = {
     cfg_show_reminder: "Calibration reminder", cfg_show_tube: "Pump tube", cfg_show_advanced: "Advanced (direction, retract)",
     cfg_show_led: "LED night mode", cfg_show_locks: "Lock times", cfg_show_firmware: "Firmware",
     cfg_show_range: "Choice of days", cfg_show_legend: "Legend",
+    cfg_show_last: "Last run", cfg_show_total: "Dosed in total", cfg_show_refill: "Refilled and Edit",
   },
   de: {
     pump: "Pumpe {n}", none: "Kein LGAL Doser gefunden. Füge ihn mit der Integration LG Aquatic Life hinzu.",
@@ -244,6 +254,12 @@ const TEXTS = {
     calStep3: "Kalibrierlauf starten", calTarget: "Zielmenge", calStart: "Kalibrierlauf starten",
     calMeasuredQ: "Wie viel ist im Messbecher?", calMeasured: "Gemessen", calApply: "Übernehmen", calDiscard: "Verwerfen",
     calRate: "{v} ml pro Umdrehung",
+    usageTitle: "Verbrauch", lastRun: "Letzter Lauf", totalDosed: "Insgesamt dosiert", lastNone: "–",
+    run_dosing: "Dosis", run_priming: "Füllen", run_calibrating: "Kalibrierung", run_draining: "Leeren",
+    holdHint: "Läuft, solange du die Taste hältst (höchstens 60 s). Zum Leeren vorher das Schlauchende aus dem Aquarium nehmen.",
+    tubeReset: "Pumpenschlauch getauscht", tubeResetOk: "Pumpenschlauch-Zähler zurückgesetzt – bitte füllen und neu kalibrieren.",
+    refillBtn: "Nachgefüllt", editContainer: "Ändern", containerEditTitle: "Behälter", contentNow: "Inhalt jetzt", save: "Speichern",
+    pContainer: "Der Inhalt kann nicht größer sein als der Behälter.",
     settingsTitle: "Pumpeneinstellungen", name: "Name", mode: "Betriebsart", dailyLimit: "Tageslimit", zeroOff: "0 = aus",
     container: "Behälter", capacity: "Größe", capacityHint: "0 = nicht verfolgen", content: "Inhalt", refilled: "Aufgefüllt",
     warnDays: "Warnung unter", lowDays: "Alarm unter", daysRange: "Tage Reichweite", zeroDefault: "0 = Standard ({n})",
@@ -293,6 +309,7 @@ const TEXTS = {
     cfg_show_reminder: "Kalibrier-Erinnerung", cfg_show_tube: "Pumpenschlauch", cfg_show_advanced: "Erweitert (Drehrichtung, Rückzug)",
     cfg_show_led: "LED-Nachtmodus", cfg_show_locks: "Sperrzeiten", cfg_show_firmware: "Firmware",
     cfg_show_range: "Auswahl der Tage", cfg_show_legend: "Legende",
+    cfg_show_last: "Letzter Lauf", cfg_show_total: "Insgesamt dosiert", cfg_show_refill: "Nachgefüllt und Ändern",
   },
 };
 
@@ -1035,15 +1052,17 @@ LgalDoserCard.css = `
   .chip-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
   .mode-chip { font-size: calc(11px * var(--ha-font-size-scale, 1)); border: 1px solid var(--divider-color, rgba(127,127,127,.5)); border-radius: var(--ha-border-radius-pill, 10px); padding: 0 7px; color: var(--secondary-text-color); }
   .mode-chip.bad { border-color: var(--error-color); color: var(--error-color); }
-  .bottlewrap { position: relative; width: 56px; height: 140px; margin: 8px 0 6px; }
-  .bottle { position: relative; width: 100%; height: 100%; border-radius: var(--ha-border-radius-md, 8px); overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); }
+  .bottlewrap { position: relative; width: 56px; height: 140px; margin: 8px 0 6px;
+    /* a bottle: the theme's medium rounding at the top, the next larger one at the bottom */
+    --bottle-radius: var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px) var(--ha-border-radius-lg, 12px) var(--ha-border-radius-lg, 12px); }
+  .bottle { position: relative; width: 100%; height: 100%; border-radius: var(--bottle-radius); overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); }
   .bottle.empty { background: color-mix(in srgb, var(--error-color) 12%, transparent); }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: .85; transition: height .4s; }
   .tick { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255,255,255,.4); }
   .pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: var(--ha-font-weight-bold, 700); font-size: var(--ha-font-size-m, 14px);
     color: #fff; text-shadow: 0 0 4px rgba(0,0,0,.7); } /* on the fill or the empty part, not on the primary colour: white with a shadow reads on both */
   .empty .pct { color: var(--error-color); text-shadow: none; }
-  .outline { position: absolute; inset: 0; border-radius: var(--ha-border-radius-md, 8px); box-shadow: inset 0 0 0 2px var(--secondary-text-color); }
+  .outline { position: absolute; inset: 0; border-radius: var(--bottle-radius); box-shadow: inset 0 0 0 2px var(--secondary-text-color); }
   .empty .outline { box-shadow: inset 0 0 0 2px var(--error-color); }
   .untracked .outline { box-shadow: none; border: 2px dashed var(--secondary-text-color); box-sizing: border-box; }
   .scale { position: absolute; left: calc(100% + 6px); top: 0; bottom: 0; font-size: var(--ha-font-size-xs, 10px); color: var(--secondary-text-color); }
@@ -1073,7 +1092,7 @@ const PUMP_INFO = [
 
 class LgalDoserPumpCard extends LgalDoserCard {
   getCardSize() { return 8; }
-  static display = ["show_title", "show_alerts", "show_container", "show_dosing_values", "show_container_values", "show_pump_values"];
+  static display = ["show_title", "show_alerts", "show_container", "show_refill", "show_dosing_values", "show_container_values", "show_pump_values"];
   static getConfigForm() { return LgalBase.getConfigForm.call(this); }
   _title() { const p = this._pump(); return this._config.title ?? (p ? `${this.t("infoTitle")} · ${pumpName(this._hass, p)}` : this.t("infoTitle")); }
   _doser() { return pickDoser(this._hass, this._config.device); }
@@ -1090,8 +1109,107 @@ class LgalDoserPumpCard extends LgalDoserCard {
       const rows = keys.map((k) => this._row(p, ...(Array.isArray(k) ? k : [k]))).join("");
       return rows ? `<div class="grp">${esc(this.t(grp))}</div>${rows}` : "";
     }).join("");
-    const left = this._on("show_container") ? `<div class="left">${this._column(p)}</div>` : "";
-    return `${alerts}<div class="info ${left ? "" : "solo"}">${left}${groups ? `<div class="list">${groups}</div>` : ""}</div>`;
+    const buttons = this._on("show_refill") && this._control() ? this._containerButtons(p) : "";
+    const left = this._on("show_container") ? `<div class="left">${this._column(p)}${buttons}</div>` : "";
+    return `${alerts}<div class="info ${left ? "" : "solo"}">${left}${groups ? `<div class="list">${groups}</div>` : ""}</div>${left ? "" : buttons}`;
+  }
+
+  /** Like the device's container card: "Refilled" (a tracked container) and "Edit" (size and content). */
+  _containerButtons(p) {
+    const e = p.ents;
+    if (!e.container_capacity || !st(this._hass, e.container_capacity)) return "";
+    const ct = containerOf(this._hass, p);
+    const dis = this._busy || !usable(this._hass, e.container_capacity) ? "disabled" : "";
+    return `<div class="ct-actions">
+        ${ct.tracked && e.refill ? `<button class="btn" data-act="refill" ${dis}>${esc(this.t("refillBtn"))}</button>` : ""}
+        <button class="btn" data-act="ct-edit" ${dis}>${esc(this.t("editContainer"))}</button>
+      </div>`;
+  }
+
+  _input(el) { if (this._dialog === "container") { this._form[el.dataset.f] = el.value; this._form.err = null; } }
+
+  _saveContainer(p) {
+    const f = this._form;
+    const capText = String(f.cap ?? "").trim();
+    const remText = String(f.rem ?? "").trim();
+    const cap = capText === "" ? 0 : parse(capText);
+    const rem = remText === "" ? cap : parse(remText);
+    if (cap === null || rem === null || cap < 0 || rem < 0) { f.err = this.t("invalidAmount"); this._renderDialog(); return; }
+    if (cap > 0 && rem > cap) { f.err = this.t("pContainer"); this._renderDialog(); return; }
+    this._closeDialog();
+    const data = { device_id: p.device_id, capacity: cap, ...(cap > 0 ? { remaining: rem } : {}) };
+    this._refill(p, () => call(this._hass, "set_container", data), cap > 0 && rem > 0, this.t("saved"));
+  }
+
+  // A new amount ends the count since empty: offer to make up what the aquarium missed
+  async _refill(p, fn, filled, ok) {
+    const ct = containerOf(this._hass, p);
+    const since = ct.since;
+    const done = await this._do(fn, ok);
+    if (done && filled && since > 0) this._offerCatchUp(p, since, ct.sinceDoses, ct.paused || ct.onEmpty === "pause");
+  }
+
+  // as a boost over the scheduled doses (a running boost is replaced and its rest included), in the
+  // unit of the boost card. Days: as many as it takes that each gets at most the plan's daily amount
+  // on top, at least up to the next dose. Doses: each gets at most a normal dose on top.
+  _offerCatchUp(p, since, doses, paused) {
+    const hass = this._hass;
+    const e = p.ents;
+    const plan = planOf(hass, p);
+    const nextIso = val(hass, e.next_dose);
+    const dosesTxt = dosesText(hass, doses);
+    if (val(hass, e.mode) !== "auto" || !plan || !nextIso) {
+      this._note(this.t("cuNoPlan", { ml: fmt(since, 2), doses: dosesTxt }));
+      return;
+    }
+    const boostRest = isOn(hass, e.boost_active) || (num(val(hass, e.boost_remaining)) || 0) > 0 ? num(val(hass, e.boost_remaining)) || 0 : 0;
+    const total = round2(since + boostRest);
+    const by = boostUnit(plan);
+    let n;
+    let point;
+    let top;
+    if (by === "days") {
+      const toNext = Math.ceil((new Date(nextIso).getTime() - Date.now()) / 86400000) || 1;
+      n = Math.min(30, Math.max(1, toNext, Math.ceil(total / (plan.day_ml > 0 ? plan.day_ml : total) - 1e-9)));
+      point = n === 1 ? this.t("cuPlan1", { total: fmt(total, 2) }) : this.t("cuPlan", { total: fmt(total, 2), d: n, ml: fmt(total / n, 2) });
+      top = plan.day_ml + total / n;
+    } else {
+      const dose = plan.day_doses > 0 && plan.day_ml > 0 ? plan.day_ml / plan.day_doses : total;
+      n = Math.min(MAX_BOOST_DOSES, Math.max(1, Math.ceil(total / dose - 1e-9)));
+      point = n === 1 ? this.t("cuDose1", { total: fmt(total, 2) }) : this.t("cuDoses", { total: fmt(total, 2), n, ml: fmt(total / n, 2) });
+      top = boostDay(plan, total, n);
+    }
+    const points = [point];
+    if (boostRest > 0) points.push(this.t("cuBoost", { ml: fmt(boostRest, 2) }));
+    const limit = num(val(hass, e.daily_limit));
+    if (limit > 0 && top > limit) points.push(this.t("boostLimit", { p: fmt(top, 2), l: fmt(limit, 2) }));
+    this._openDialog("catchup", {
+      total, by, n, points, adjust: boostRest === 0,
+      text: this.t(paused ? "cuText_pause" : "cuText_continue", { ml: fmt(since, 2), doses: dosesTxt }),
+    });
+  }
+
+  _dialogHtml() {
+    if (this._dialog === "catchup") {
+      const f = this._form;
+      return `<div class="dtitle">${esc(this.t("cuTitle"))}</div><div class="dhint">${esc(f.text)}</div>
+        <ul class="points">${f.points.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+        <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cuNo"))}</button>
+          ${f.adjust ? `<button class="btn" data-act="cu-adjust">${esc(this.t("cuAdjust"))}</button>` : ""}
+          <button class="btn primary" data-act="cu-go">${esc(this.t("cuOk"))}</button></div>`;
+    }
+    if (this._dialog === "container") {
+      const f = this._form;
+      return `<div class="dtitle">${esc(this.t("containerEditTitle"))}</div><div class="dhint">${esc(this.t("capacityHint"))}</div>
+        <div class="dbody">
+          <div class="row"><span>${esc(this.t("capacity"))}</span><span class="ctl"><input class="num" type="number" inputmode="decimal" min="0" step="any" data-f="cap" value="${esc(f.cap ?? "")}"><span class="unit">ml</span></span></div>
+          <div class="row"><span>${esc(this.t("contentNow"))}</span><span class="ctl"><input class="num" type="number" inputmode="decimal" min="0" step="any" data-f="rem" value="${esc(f.rem ?? "")}"><span class="unit">ml</span></span></div>
+          ${f.err ? `<div class="error">${esc(f.err)}</div>` : ""}
+        </div>
+        <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cancel"))}</button>
+          <button class="btn primary" data-act="ct-save">${esc(this.t("save"))}</button></div>`;
+    }
+    return "";
   }
 
   _row(p, key, how) {
@@ -1140,13 +1258,30 @@ class LgalDoserPumpCard extends LgalDoserCard {
   }
 
   _act(act, el) {
+    const p = this._pump();
     if (act === "more" || act === "open") {
-      const p = this._pump();
       const entityId = act === "more" ? el.dataset.e : p && p.ents.activity;
       if (entityId) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
       return;
     }
-    super._act(act, el);
+    if (!p) return;
+    if (act === "refill") {
+      if (p.ents.refill) this._refill(p, () => setEntity(this._hass, p.ents.refill), true, this.t("refilledOk"));
+    } else if (act === "ct-edit") {
+      const ct = containerOf(this._hass, p);
+      this._openDialog("container", { cap: ct.tracked ? fmtPlain(ct.cap) : "", rem: ct.tracked ? fmtPlain(Math.max(0, ct.rem ?? 0)) : "" });
+    } else if (act === "ct-save") this._saveContainer(p);
+    else if (act === "cancel") this._closeDialog();
+    else if (act === "cu-go") {
+      const f = this._form;
+      this._closeDialog();
+      this._do(() => call(this._hass, "start_boost", { device_id: p.device_id, amount: f.total, [f.by]: f.n }), this.t("cuStarted"));
+    } else if (act === "cu-adjust") {
+      const f = this._form;
+      this._closeDialog();
+      // after the dialog has closed and given the focus back
+      setTimeout(() => window.dispatchEvent(new CustomEvent("lgal-boost-prefill", { detail: { device_id: p.device_id, ml: f.total, by: f.by, n: f.n } })), 0);
+    } else super._act(act, el);
   }
 }
 
@@ -1165,12 +1300,17 @@ LgalDoserPumpCard.css = LgalDoserCard.css + `
   .kv:hover, .kv:focus-visible { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
   .kv .k { color: var(--secondary-text-color); min-width: 0; }
   .kv .v { text-align: right; font-weight: var(--ha-font-weight-medium, 500); overflow-wrap: anywhere; }
+  .ct-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+  .ct-actions .btn { padding: 5px 12px; font-size: .92em; }
+  .info.solo + .ct-actions { justify-content: flex-end; margin-top: 8px; }
+  ul.points { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: .92em; }
 `;
 
 // -- manual dosing card ------------------------------------------------------------------------
 
 class LgalDoserManualCard extends LgalBase {
-  static display = ["show_title", "show_speed", "show_usage", "confirm", "show_prime", "show_drain"];
+  // like the device: amount, speed and "Dose"; filling and emptying the tube are in the consumption card
+  static display = ["show_title", "show_speed", "show_usage", "confirm"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("manualTitle")} · ${pumpName(this._hass, p)}` : this.t("manualTitle")); }
   _configChanged() { this._amount = null; this._tier = null; }
   _signature() {
@@ -1205,7 +1345,6 @@ class LgalDoserManualCard extends LgalBase {
     const used = num(val(hass, e.dosed_today));
     const limit = num(val(hass, e.daily_limit));
     const ct = containerOf(hass, p);
-    const holdOff = (kind) => mode === "disabled" || (activity !== "idle" && activity !== kind);
     let empty = "";
     if (ct.empty) {
       const pause = ct.paused || ct.onEmpty === "pause";
@@ -1222,11 +1361,7 @@ class LgalDoserManualCard extends LgalBase {
       <div class="actions">
         ${used !== null && this._on("show_usage") ? `<span class="hint spacer">${esc(this.t("usedToday", { used: fmt(used) }))}${limit ? ` · ${esc(this.t("limit", { limit: fmt(limit) }))}` : ""}</span>` : ""}
         <button class="btn primary" data-act="confirm" ${this._busy || !ok || this._blocked(p) ? "disabled" : ""}>${esc(this.t("doseBtn"))}</button>
-      </div>
-      ${this._on("show_prime") ? `<div class="section">${esc(this.t("primeTitle"))}</div>
-      <div class="row"><span class="hint">${esc(this.t("primeHint"))}</span>${this._holdButton(holdOff("priming"), "prime")}</div>` : ""}
-      ${this._on("show_drain") ? `<div class="section">${esc(this.t("drainTitle"))}</div>
-      <div class="row"><span class="hint">${esc(this.t("drainHint"))}</span>${this._holdButton(holdOff("draining"), "drain")}</div>` : ""}`;
+      </div>`;
   }
 
   _input(el) {
@@ -1313,6 +1448,98 @@ class LgalDoserManualCard extends LgalBase {
         <button class="btn primary" data-act="go">${esc(this.t("start"))}</button></div>`;
   }
 }
+
+// -- consumption card --------------------------------------------------------------------------
+
+/**
+ * Like the device's own "Usage" card: daily limit, last run, dosed in total and the pump tube, then
+ * fill and empty the tube by holding a button and "Pump tube replaced".
+ */
+class LgalDoserUsageCard extends LgalBase {
+  static display = ["show_title", "show_limit", "show_last", "show_total", "show_tube", "show_prime", "show_drain"];
+  _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("usageTitle")} · ${pumpName(this._hass, p)}` : this.t("usageTitle")); }
+  _signature() {
+    const p = this._pump();
+    if (!p) return "none";
+    const e = p.ents;
+    return [e.activity, e.mode, e.daily_limit, e.last_result, e.total_dosed, e.tube_hours, e.tube_wear, e.tube_replaced]
+      .map((x) => { const s = st(this._hass, x); return s && [s.state, s.last_updated]; });
+  }
+
+  _kv(label, value, extra = "") {
+    return `<div class="kv"><span class="k">${esc(label)}</span><span class="v">${esc(value)}</span></div>${extra}`;
+  }
+
+  _lastRun(p) {
+    const hass = this._hass;
+    const eid = p.ents.last_result;
+    const s = st(hass, eid);
+    const result = val(hass, eid);
+    if (!s || result === null) return this.t("lastNone");
+    const act = s.attributes.activity;
+    const done = num(s.attributes.done_ml);
+    const resultText = hass.formatEntityState ? hass.formatEntityState(s) : result;
+    return [act ? this.t(`run_${act}`) : "", done !== null ? `${fmt(done, 2)} ml` : "", resultText].filter(Boolean).join(" · ");
+  }
+
+  _body() {
+    const p = this._pump();
+    if (!p) return this._missing();
+    const hass = this._hass;
+    const e = p.ents;
+    const on = (k) => this._on(k);
+    const mode = val(hass, e.mode);
+    const activity = val(hass, e.activity) || "idle";
+    const limit = num(val(hass, e.daily_limit));
+    const total = num(val(hass, e.total_dosed));
+    const tubeH = num(val(hass, e.tube_hours));
+    const tubeLimit = num(attr(hass, e.tube_hours, "limit_h"));
+    const wear = num(val(hass, e.tube_wear)) ?? (tubeH !== null && tubeLimit ? (100 * tubeH) / tubeLimit : null);
+    const rows = [
+      on("show_limit") && e.daily_limit ? this._kv(this.t("dailyLimit"), limit ? `${fmt(limit, 2)} ml` : this.t("limitOff")) : "",
+      on("show_last") && e.last_result ? this._kv(this.t("lastRun"), this._lastRun(p)) : "",
+      on("show_total") && e.total_dosed ? this._kv(this.t("totalDosed"), total === null ? "–" : `${fmt(total, 2)} ml`) : "",
+      on("show_tube") && e.tube_hours ? this._kv(this.t("tube"), tubeH === null ? "–" : this.t("tubeHours", { h: fmt(tubeH, 1), limit: fmt(tubeLimit, 0) }),
+        wear !== null ? `<div class="bar tube"><i style="width:${Math.min(100, Math.max(0, wear))}%;${wear >= 100 ? "background:var(--error-color)" : wear >= 80 ? "background:var(--warning-color)" : ""}"></i></div>` : "") : "",
+    ].join("");
+    // fill / empty: not while the pump is off or busy with something else
+    const holdOff = (kind) => mode === "disabled" || (activity !== "idle" && activity !== kind);
+    const holds = [on("show_prime") ? this._holdButton(holdOff("priming"), "prime") : "", on("show_drain") ? this._holdButton(holdOff("draining"), "drain") : ""].filter(Boolean);
+    const running = activity === "priming" || activity === "draining" ? this._running(p) : "";
+    const reset = on("show_tube") && e.tube_replaced ? `<button class="btn wide" data-act="tube" ${this._busy ? "disabled" : ""}>${esc(this.t("tubeReset"))}</button>` : "";
+    return `
+      ${rows ? `<div class="list">${rows}</div>` : ""}
+      ${holds.length ? `<div class="holds ${holds.length === 1 ? "one" : ""}">${holds.join("")}</div><div class="hint">${esc(this.t(on("show_drain") ? "holdHint" : "primeHint"))}</div>` : ""}
+      ${running}
+      ${reset}`;
+  }
+
+  _act(act) {
+    const p = this._pump();
+    if (!p) return;
+    if (act === "stop") this._do(() => call(this._hass, "stop", { device_id: p.device_id }), false);
+    else if (act === "tube") this._openDialog("tube");
+    else if (act === "cancel") this._closeDialog();
+    else if (act === "tube-go") { this._closeDialog(); this._do(() => setEntity(this._hass, p.ents.tube_replaced), this.t("tubeResetOk")); }
+  }
+
+  _dialogHtml() {
+    return `<div class="dtitle">${esc(this.t("tubeReset"))}</div><div class="dhint">${esc(this.t("tubeConfirm"))}</div>
+      <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cancel"))}</button><button class="btn primary" data-act="tube-go">${esc(this.t("confirm"))}</button></div>`;
+  }
+}
+
+LgalDoserUsageCard.css = `
+  .list { display: flex; flex-direction: column; }
+  .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; font-size: var(--ha-font-size-m, 14px); }
+  .kv .k { color: var(--secondary-text-color); min-width: 0; }
+  .kv .v { text-align: right; font-weight: var(--ha-font-weight-medium, 500); overflow-wrap: anywhere; }
+  .bar.tube { margin: 0 0 6px; }
+  .holds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .holds.one { grid-template-columns: 1fr; }
+  .holds .btn { padding: 10px 12px; }
+  .btn.wide { width: 100%; }
+`;
 
 // -- schedule card -----------------------------------------------------------------------------
 
@@ -2027,8 +2254,10 @@ LgalDoserCalibrationCard.css = `
 // -- pump settings card ------------------------------------------------------------------------
 
 class LgalDoserPumpSettingsCard extends LgalBase {
+  // like the device's settings: container size, content and "refilled" are in the overview card,
+  // the pump tube in the consumption card
   static display = ["show_title", "show_name", "show_mode", "show_speed", "show_limit", "show_container", "show_thresholds",
-    "show_reminder", "show_tube", "show_advanced"];
+    "show_reminder", "show_advanced"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("settingsTitle")} · ${pumpName(this._hass, p)}` : this.t("settingsTitle")); }
   getCardSize() { return 7; }
   _signature() {
@@ -2069,13 +2298,10 @@ class LgalDoserPumpSettingsCard extends LgalBase {
     const remind = num(val(hass, e.remind_months));
     const remindOpts = [0, 1, 2, 3, 6, 9, 12, 18, 24];
     if (remind !== null && !remindOpts.includes(remind)) remindOpts.push(remind);
-    const tubeH = num(val(hass, e.tube_hours));
-    const tubeLimit = num(attr(hass, e.tube_hours, "limit_h"));
-    const tubeWear = num(val(hass, e.tube_wear));
     const retract = val(hass, e.retract);
     const advanced = (e.direction && st(hass, e.direction)) || (e.retract && st(hass, e.retract));
     const on = (k) => this._on(k);
-    const box = on("show_container");
+    const box = on("show_container") && tracked;
     const thresholds = box && on("show_thresholds");
     return `
       ${e.name && on("show_name") ? `<div class="row"><span>${esc(this.t("name"))}</span><span class="ctl"><input class="text" type="text" maxlength="23" data-f="name" value="${esc(val(hass, e.name) || "")}" placeholder="${esc(this.t("pump", { n: p.n }))}"></span></div>` : ""}
@@ -2084,11 +2310,7 @@ class LgalDoserPumpSettingsCard extends LgalBase {
       ${on("show_limit") ? this._numRow("daily_limit", this.t("dailyLimit"), "ml", this.t("zeroOff")) : ""}
 
       ${box ? `<div class="section">${esc(this.t("container"))}</div>` : ""}
-      ${box && ct.empty ? `<div class="alert err">${esc(ct.paused || ct.onEmpty === "pause" ? this.t("emptyPaused") : this.t("container_empty"))}${ct.since > 0 ? `<br>${esc(sinceText(hass, ct))}` : ""}</div>` : ""}
-      ${box ? this._numRow("container_capacity", this.t("capacity"), "ml", this.t("capacityHint"), { step: "any" }) : ""}
-      ${box && tracked ? this._numRow("container_content", this.t("content"), "ml", "", { step: "any" }) : ""}
-      ${box && tracked && e.refill ? `<div class="actions"><button class="btn" data-act="refill" ${this._busy ? "disabled" : ""}>${esc(this.t("refilled"))}</button></div>` : ""}
-      ${box && tracked && e.on_empty && st(hass, e.on_empty) ? `${this._chipRow("on_empty", this.t("onEmpty"), [["continue", this.t("continue")], ["pause", this.t("pause")]])}
+      ${box && e.on_empty && st(hass, e.on_empty) ? `${this._chipRow("on_empty", this.t("onEmpty"), [["continue", this.t("continue")], ["pause", this.t("pause")]])}
         <div class="hint">${esc(this.t(`onEmptyHint_${ct.onEmpty === "pause" ? "pause" : "continue"}`))}</div>` : ""}
       ${thresholds && tracked ? this._numRow("warn_days", `${this.t("warnDays")} …`, this.t("daysUnit"), this.t("zeroDefault", { n: defWarn ?? 7 }), { short: true, step: 1 }) : ""}
       ${thresholds && tracked ? this._numRow("low_days", `${this.t("lowDays")} …`, this.t("daysUnit"), this.t("zeroDefault", { n: defLow ?? 4 }), { short: true, step: 1 }) : ""}
@@ -2097,11 +2319,6 @@ class LgalDoserPumpSettingsCard extends LgalBase {
       ${e.remind_months && on("show_reminder") ? `<div class="row"><span>${esc(this.t("remind"))}</span><span class="ctl"><select data-f="remind_months">
         ${remindOpts.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === remind ? "selected" : ""}>${esc(m ? this.t("months", { n: m }) : this.t("remindOff"))}</option>`).join("")}
       </select></span></div>` : ""}
-
-      ${on("show_tube") ? `<div class="section">${esc(this.t("tube"))}</div>
-      <div class="row"><span>${esc(tubeH !== null ? this.t("tubeHours", { h: fmt(tubeH, 1), limit: fmt(tubeLimit, 0) }) : "–")}${tubeWear !== null ? ` · ${fmt(tubeWear, 0)} %` : ""}</span>
-        ${e.tube_replaced ? `<button class="btn" data-act="tube">${esc(this.t("tubeReplaced"))}</button>` : ""}</div>
-      ${tubeWear !== null ? `<div class="bar"><i style="width:${Math.min(100, tubeWear)}%;${tubeWear >= 100 ? "background:var(--error-color)" : tubeWear >= 80 ? "background:var(--warning-color)" : ""}"></i></div>` : ""}` : ""}
 
       ${advanced && on("show_advanced") ? `<div class="section">${esc(this.t("advanced"))}</div>
         ${this._chipRow("direction", this.t("direction"), [["cw", this.t("cw")], ["ccw", this.t("ccw")]])}
@@ -2120,56 +2337,7 @@ class LgalDoserPumpSettingsCard extends LgalBase {
     if (key === "name") value = value.trim();
     else if (key === "remind_months") value = Number(value);
     else { value = parse(value); if (value === null) { this._render(true); return; } }
-    if (key === "container_content") { this._refill(p, () => setEntity(this._hass, eid, value), value > 0, this.t("saved")); return; }
     this._do(() => setEntity(this._hass, eid, value));
-  }
-
-  // A new amount ends the count since empty: offer to make up what the aquarium missed
-  async _refill(p, fn, filled, ok) {
-    const ct = containerOf(this._hass, p);
-    const since = ct.since;
-    const done = await this._do(fn, ok);
-    if (done && filled && since > 0) this._offerCatchUp(p, since, ct.sinceDoses, ct.paused || ct.onEmpty === "pause");
-  }
-
-  // as a boost over the scheduled doses (a running boost is replaced and its rest included), in the
-  // unit of the boost card. Days: as many as it takes that each gets at most the plan's daily amount
-  // on top, at least up to the next dose. Doses: each gets at most a normal dose on top.
-  _offerCatchUp(p, since, doses, paused) {
-    const hass = this._hass;
-    const e = p.ents;
-    const plan = planOf(hass, p);
-    const nextIso = val(hass, e.next_dose);
-    const dosesTxt = dosesText(hass, doses);
-    if (val(hass, e.mode) !== "auto" || !plan || !nextIso) {
-      this._note(this.t("cuNoPlan", { ml: fmt(since, 2), doses: dosesTxt }));
-      return;
-    }
-    const boostRest = isOn(hass, e.boost_active) || (num(val(hass, e.boost_remaining)) || 0) > 0 ? num(val(hass, e.boost_remaining)) || 0 : 0;
-    const total = round2(since + boostRest);
-    const by = boostUnit(plan);
-    let n;
-    let point;
-    let top;
-    if (by === "days") {
-      const toNext = Math.ceil((new Date(nextIso).getTime() - Date.now()) / 86400000) || 1;
-      n = Math.min(30, Math.max(1, toNext, Math.ceil(total / (plan.day_ml > 0 ? plan.day_ml : total) - 1e-9)));
-      point = n === 1 ? this.t("cuPlan1", { total: fmt(total, 2) }) : this.t("cuPlan", { total: fmt(total, 2), d: n, ml: fmt(total / n, 2) });
-      top = plan.day_ml + total / n;
-    } else {
-      const dose = plan.day_doses > 0 && plan.day_ml > 0 ? plan.day_ml / plan.day_doses : total;
-      n = Math.min(MAX_BOOST_DOSES, Math.max(1, Math.ceil(total / dose - 1e-9)));
-      point = n === 1 ? this.t("cuDose1", { total: fmt(total, 2) }) : this.t("cuDoses", { total: fmt(total, 2), n, ml: fmt(total / n, 2) });
-      top = boostDay(plan, total, n);
-    }
-    const points = [point];
-    if (boostRest > 0) points.push(this.t("cuBoost", { ml: fmt(boostRest, 2) }));
-    const limit = num(val(hass, e.daily_limit));
-    if (limit > 0 && top > limit) points.push(this.t("boostLimit", { p: fmt(top, 2), l: fmt(limit, 2) }));
-    this._openDialog("catchup", {
-      total, by, n, points, adjust: boostRest === 0,
-      text: this.t(paused ? "cuText_pause" : "cuText_continue", { ml: fmt(since, 2), doses: dosesTxt }),
-    });
   }
 
   _act(act, el) {
@@ -2181,34 +2349,7 @@ class LgalDoserPumpSettingsCard extends LgalBase {
     } else if (act === "press") {
       const eid = p.ents[el.dataset.k];
       if (eid) this._do(() => setEntity(this._hass, eid));
-    } else if (act === "refill") {
-      if (p.ents.refill) this._refill(p, () => setEntity(this._hass, p.ents.refill), true, this.t("refilledOk"));
-    } else if (act === "tube") this._openDialog("tube");
-    else if (act === "cancel") this._closeDialog();
-    else if (act === "tube-go") { this._closeDialog(); this._do(() => setEntity(this._hass, p.ents.tube_replaced)); }
-    else if (act === "cu-go") {
-      const f = this._form;
-      this._closeDialog();
-      this._do(() => call(this._hass, "start_boost", { device_id: p.device_id, amount: f.total, [f.by]: f.n }), this.t("cuStarted"));
-    } else if (act === "cu-adjust") {
-      const f = this._form;
-      this._closeDialog();
-      // after the dialog has closed and given the focus back
-      setTimeout(() => window.dispatchEvent(new CustomEvent("lgal-boost-prefill", { detail: { device_id: p.device_id, ml: f.total, by: f.by, n: f.n } })), 0);
     }
-  }
-
-  _dialogHtml() {
-    if (this._dialog === "catchup") {
-      const f = this._form;
-      return `<div class="dtitle">${esc(this.t("cuTitle"))}</div><div class="dhint">${esc(f.text)}</div>
-        <ul class="points">${f.points.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-        <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cuNo"))}</button>
-          ${f.adjust ? `<button class="btn" data-act="cu-adjust">${esc(this.t("cuAdjust"))}</button>` : ""}
-          <button class="btn primary" data-act="cu-go">${esc(this.t("cuOk"))}</button></div>`;
-    }
-    return `<div class="dtitle">${esc(this.t("tubeReplaced").replace("…", ""))}</div><div class="dhint">${esc(this.t("tubeConfirm"))}</div>
-      <div class="dactions"><button class="btn" data-act="cancel">${esc(this.t("cancel"))}</button><button class="btn primary" data-act="tube-go">${esc(this.t("confirm"))}</button></div>`;
   }
 }
 
@@ -2217,8 +2358,6 @@ function fmtPlain(v) { const n = num(v); return n === null ? "" : String(Math.ro
 
 LgalDoserPumpSettingsCard.css = `
   input.text { width: 12em; }
-  ul.points { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: .92em; }
-  .bar { margin-top: -4px; }
 `;
 
 // -- device card -------------------------------------------------------------------------------
@@ -2529,11 +2668,15 @@ class LgalDoserStrategy extends HTMLElement {
             { type: "grid", cards: [card("lgal-doser-history-card", "history")] },
           ],
         } : {
-          title: pumpName(hass, p), path: pumpPath(p.n), subview: true, type: "sections", max_columns: 3,
+          // like the device's pump page: overview, schedule, boost and consumption on the left; manual
+          // dosing, calibration and settings on the right; the history below
+          title: pumpName(hass, p), path: pumpPath(p.n), subview: true, type: "sections", max_columns: 2,
           sections: [
-            { type: "grid", cards: [card("lgal-doser-pump-card", "infoTitle"), card("lgal-doser-manual-card", "manualTitle")] },
-            { type: "grid", cards: [card("lgal-doser-schedule-card", "scheduleTitle"), card("lgal-doser-boost-card", "boostTitle")] },
-            { type: "grid", cards: [card("lgal-doser-pump-settings-card", "settingsTitle"), card("lgal-doser-calibration-card", "calTitle"), card("lgal-doser-history-card", "history")] },
+            { type: "grid", cards: [card("lgal-doser-pump-card", "infoTitle"), card("lgal-doser-schedule-card", "scheduleTitle"),
+              card("lgal-doser-boost-card", "boostTitle"), card("lgal-doser-usage-card", "usageTitle")] },
+            { type: "grid", cards: [card("lgal-doser-manual-card", "manualTitle"), card("lgal-doser-calibration-card", "calTitle"),
+              card("lgal-doser-pump-settings-card", "settingsTitle")] },
+            { type: "grid", column_span: 2, cards: [card("lgal-doser-history-card", "history")] },
           ],
         });
       }
@@ -2546,12 +2689,13 @@ class LgalDoserStrategy extends HTMLElement {
 
 const CARDS = [
   ["lgal-doser-card", LgalDoserCard, "LGAL Doser", "Overview of the pumps of an LG Aquatic Life doser; a tap opens the pump's page (navigation_path)."],
-  ["lgal-doser-pump-card", LgalDoserPumpCard, "LGAL Doser pump", "Everything about one pump: container, dosing, schedule, calibration and pump tube."],
-  ["lgal-doser-manual-card", LgalDoserManualCard, "LGAL Doser manual dosing", "Dose one pump by hand and prime its tube."],
+  ["lgal-doser-pump-card", LgalDoserPumpCard, "LGAL Doser pump", "Everything about one pump: container (refilled, edit), dosing, schedule, calibration and pump tube."],
+  ["lgal-doser-manual-card", LgalDoserManualCard, "LGAL Doser manual dosing", "Dose one pump by hand."],
   ["lgal-doser-schedule-card", LgalDoserScheduleCard, "LGAL Doser schedule", "Edit the dosing schedule of one pump."],
   ["lgal-doser-boost-card", LgalDoserBoostCard, "LGAL Doser boost", "Extra amount for one pump over days or doses."],
   ["lgal-doser-calibration-card", LgalDoserCalibrationCard, "LGAL Doser calibration", "Calibrate one pump step by step."],
-  ["lgal-doser-pump-settings-card", LgalDoserPumpSettingsCard, "LGAL Doser pump settings", "Name, mode, speed, daily limit, container and tube of one pump."],
+  ["lgal-doser-usage-card", LgalDoserUsageCard, "LGAL Doser consumption", "Daily limit, last run, total and pump tube of one pump; fill and empty the tube."],
+  ["lgal-doser-pump-settings-card", LgalDoserPumpSettingsCard, "LGAL Doser pump settings", "Name, mode, speed, daily limit, empty container, thresholds and reminder of one pump."],
   ["lgal-doser-device-card", LgalDoserDeviceCard, "LGAL Doser device", "Status LED night mode, lock times, restart and firmware of a doser."],
   ["lgal-doser-history-card", LgalDoserHistoryCard, "LGAL Doser history", "Dosed amount per day and pump."],
 ];
