@@ -37,7 +37,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.5.2";
+const VERSION = "0.5.3";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -146,7 +146,7 @@ const TEXTS = {
     advanced: "Advanced", direction: "Direction", cw: "Clockwise", ccw: "Counter-clockwise", retract: "Anti-drip retract",
     off: "Off", global: "Default", own: "Own value", retractRev: "Revolutions", confirm: "Confirm",
     // device
-    deviceTitle: "Doser", ledNight: "Status LED night mode", ledFrom: "From", ledTo: "To", brightness: "Brightness",
+    deviceTitle: "Doser", ledNight: "Status LED night mode", ledNightRow: "Night mode", ledFrom: "From", ledTo: "To", brightness: "Brightness",
     locks: "Lock times", locksHint: "Minimum gap between the doses of two pumps.", manualInLock: "Manual dose during a lock time",
     reject: "Reject", queue: "Wait", ask: "Ask", addRule: "Add rule", gap: "gap", saveLocks: "Save lock times", noRules: "No rules.",
     pSamePump: "Choose two different pumps", pGap: "Gap: 1–1440 min",
@@ -162,7 +162,7 @@ const TEXTS = {
     // card editor
     cfg_device: "Pump (or the doser plus a pump number)", cfg_pump: "Pump number (with the doser)", cfg_title: "Title",
     cfg_doser: "Doser (optional; a pump device shows only that pump)", cfg_doserOnly: "Doser (optional)", cfg_doserOrPump: "Doser or pump (optional)",
-    cfg_days: "Days", cfg_navigation_path: "Pump page on tap (view path, {pump} = pump number; empty = more info)",
+    cfg_days: "Days", cfg_chart: "Chart", chartBars: "Bars", chartLines: "Lines", cfg_navigation_path: "Pump page on tap (view path, {pump} = pump number; empty = more info)",
     cfg_display: "Display", cfg_max_columns: "At most this many pumps per row (empty = as many as fit)",
     cfg_show_title: "Title", cfg_show_alerts: "Alarms and warnings", cfg_show_icons: "Alarm, warning and boost icons",
     cfg_show_mode: "Operating mode and \"Paused\"", cfg_show_controls: "Stop buttons", cfg_show_scale: "ml scale",
@@ -265,7 +265,7 @@ const TEXTS = {
     refilledOk: "Behälter auf voll gesetzt.",
     advanced: "Erweitert", direction: "Drehrichtung", cw: "Im Uhrzeigersinn", ccw: "Gegen den Uhrzeigersinn", retract: "Rückzug gegen Nachtropfen",
     off: "Aus", global: "Standard", own: "Eigener Wert", retractRev: "Umdrehungen", confirm: "Bestätigen",
-    deviceTitle: "Doser", ledNight: "Nachtmodus der Status-LED", ledFrom: "Von", ledTo: "Bis", brightness: "Helligkeit",
+    deviceTitle: "Doser", ledNight: "Nachtmodus der Status-LED", ledNightRow: "Nachtmodus", ledFrom: "Von", ledTo: "Bis", brightness: "Helligkeit",
     locks: "Sperrzeiten", locksHint: "Mindestabstand zwischen den Dosierungen zweier Pumpen.", manualInLock: "Manuelle Dosis in einer Sperrzeit",
     reject: "Ablehnen", queue: "Warten", ask: "Nachfragen", addRule: "Regel hinzufügen", gap: "Abstand", saveLocks: "Sperrzeiten speichern", noRules: "Keine Regeln.",
     pSamePump: "Zwei verschiedene Pumpen wählen", pGap: "Abstand: 1–1440 min",
@@ -279,7 +279,7 @@ const TEXTS = {
     readOnly: "Nur lesen: Home Assistant darf diesen Doser nicht steuern. Erlauben unter Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren.",
     cfg_device: "Pumpe (oder der Doser plus Pumpennummer)", cfg_pump: "Pumpennummer (beim Doser)", cfg_title: "Titel",
     cfg_doser: "Doser (optional; ein Pumpengerät zeigt nur diese Pumpe)", cfg_doserOnly: "Doser (optional)", cfg_doserOrPump: "Doser oder Pumpe (optional)",
-    cfg_days: "Tage", cfg_navigation_path: "Pumpenseite beim Tippen (Ansichtspfad, {pump} = Pumpennummer; leer = Mehr-Info)",
+    cfg_days: "Tage", cfg_chart: "Diagramm", chartBars: "Balken", chartLines: "Linien", cfg_navigation_path: "Pumpenseite beim Tippen (Ansichtspfad, {pump} = Pumpennummer; leer = Mehr-Info)",
     cfg_display: "Anzeige", cfg_max_columns: "Höchstens so viele Pumpen je Reihe (leer = so viele wie passen)",
     cfg_show_title: "Titel", cfg_show_alerts: "Alarme und Warnungen", cfg_show_icons: "Symbole für Alarm, Warnung und Boost",
     cfg_show_mode: "Betriebsart und „Pausiert“", cfg_show_controls: "Stopp-Tasten", cfg_show_scale: "ml-Skala",
@@ -515,9 +515,9 @@ function splitTotal(total, count) {
 
 const BASE_CSS = `
   :host { display: block; }
-  ha-card { padding: 16px; height: 100%; box-sizing: border-box; }
+  ha-card { padding: var(--ha-space-4, 16px); height: 100%; box-sizing: border-box; }
   .hdr { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-  .hdr .title { font-size: 1.15em; font-weight: 500; color: var(--primary-text-color); }
+  .hdr .title { font-size: 1.15em; font-weight: var(--ha-font-weight-medium, 500); color: var(--primary-text-color); }
   .card { display: flex; flex-direction: column; gap: 10px; color: var(--primary-text-color); }
   .none { color: var(--secondary-text-color); text-align: center; padding: 8px; }
   .muted { color: var(--secondary-text-color); }
@@ -527,11 +527,11 @@ const BASE_CSS = `
   .row > .lbl { display: flex; flex-direction: column; gap: 1px; }
   .row > .lbl small { color: var(--secondary-text-color); font-size: .8em; }
   .ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
-  .section { font-weight: 500; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+  .section { font-weight: var(--ha-font-weight-medium, 500); margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
   .section:first-child { border-top: none; padding-top: 0; margin-top: 0; }
   input, select {
     font: inherit; color: var(--primary-text-color); background: transparent; min-width: 0; box-sizing: border-box;
-    border: 1px solid var(--divider-color, rgba(127,127,127,.4)); border-radius: 8px; padding: 6px 8px;
+    border: 1px solid var(--divider-color, rgba(127,127,127,.4)); border-radius: var(--ha-border-radius-md, 8px); padding: 6px 8px;
   }
   input:focus, select:focus { outline: none; border-color: var(--primary-color); }
   input.bad { border-color: var(--error-color); }
@@ -543,7 +543,7 @@ const BASE_CSS = `
   .unit { color: var(--secondary-text-color); font-size: .9em; min-width: 1.6em; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
   .chip {
-    font: inherit; font-size: .9em; border: 1px solid var(--divider-color, rgba(127,127,127,.5)); border-radius: 16px;
+    font: inherit; font-size: .9em; border: 1px solid var(--divider-color, rgba(127,127,127,.5)); border-radius: var(--ha-border-radius-pill, 16px);
     padding: 4px 12px; background: none; color: var(--primary-text-color); cursor: pointer; line-height: 1.4;
   }
   .chip.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
@@ -551,11 +551,11 @@ const BASE_CSS = `
   .chip:disabled { opacity: .45; cursor: default; }
   .link {
     font: inherit; font-size: .9em; background: none; border: 1px solid var(--divider-color, rgba(127,127,127,.5));
-    border-radius: 16px; color: var(--primary-color); cursor: pointer; padding: 4px 12px;
+    border-radius: var(--ha-border-radius-pill, 16px); color: var(--primary-color); cursor: pointer; padding: 4px 12px;
   }
   .link:disabled { opacity: .45; cursor: default; }
   .btn {
-    font: inherit; border-radius: 8px; padding: 7px 16px; cursor: pointer; background: none;
+    font: inherit; border-radius: var(--ha-border-radius-md, 8px); padding: 7px 16px; cursor: pointer; background: none;
     border: 1px solid var(--divider-color, rgba(127,127,127,.5)); color: var(--primary-text-color);
   }
   .btn.primary { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
@@ -564,7 +564,7 @@ const BASE_CSS = `
   .btn.hold { user-select: none; -webkit-user-select: none; touch-action: none; }
   .btn.hold.active { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
   .actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .bar { height: 6px; border-radius: 3px; background: rgba(127,127,127,.3); overflow: hidden; }
+  .bar { height: 6px; border-radius: var(--ha-border-radius-sm, 3px); background: color-mix(in srgb, var(--secondary-text-color) 30%, transparent); overflow: hidden; }
   .bar > i { display: block; height: 100%; background: var(--accent-color, var(--primary-color)); transition: width .4s; }
   .status { display: flex; flex-direction: column; gap: 6px; }
   [hidden] { display: none !important; }
@@ -572,20 +572,20 @@ const BASE_CSS = `
   .msg.err, .error { color: var(--error-color); font-size: .9em; }
   .msg.ok { color: var(--success-color, #4caf50); }
   .hint { color: var(--secondary-text-color); font-size: .9em; }
-  .alert { border-radius: 8px; padding: 6px 10px; font-size: .9em; }
+  .alert { border-radius: var(--ha-border-radius-md, 8px); padding: 6px 10px; font-size: .9em; }
   .alert.err { background: color-mix(in srgb, var(--error-color) 14%, transparent); color: var(--error-color); }
   .alert.warn { background: color-mix(in srgb, var(--warning-color) 16%, transparent); color: var(--primary-text-color); }
-  .badge { font-size: .8em; border-radius: 10px; padding: 2px 8px; }
+  .badge { font-size: .8em; border-radius: var(--ha-border-radius-pill, 10px); padding: 2px 8px; }
   .badge.dirty { color: var(--warning-color); background: color-mix(in srgb, var(--warning-color) 15%, transparent); }
   .badge.saved { color: var(--success-color, #4caf50); background: color-mix(in srgb, var(--success-color, #4caf50) 15%, transparent); }
   dialog {
-    border: none; border-radius: 16px; padding: 20px; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+    border: none; border-radius: var(--ha-dialog-border-radius, var(--ha-border-radius-3xl, 24px)); padding: 20px; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
     overflow: auto; box-sizing: border-box; color: var(--primary-text-color);
     background: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--card-background-color, #fff)));
     box-shadow: 0 8px 32px rgba(0,0,0,.35);
   }
-  dialog::backdrop { background: rgba(0,0,0,.5); }
-  .dtitle { font-size: 1.15em; font-weight: 500; margin-bottom: 4px; }
+  dialog::backdrop { background: var(--ha-dialog-scrim-color, var(--mdc-dialog-scrim-color, rgba(0,0,0,.5))); }
+  .dtitle { font-size: 1.15em; font-weight: var(--ha-font-weight-medium, 500); margin-bottom: 4px; }
   .dhint { font-size: .88em; color: var(--secondary-text-color); margin-bottom: 12px; }
   .dbody { display: flex; flex-direction: column; gap: 8px; }
   .dactions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
@@ -1024,38 +1024,38 @@ LgalDoserCard.css = `
   .warn-text { color: var(--warning-color); display: inline-flex; align-items: center; gap: 4px; font-size: .9em; --mdc-icon-size: 18px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px 10px; }
   .pump { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 4px;
-    border-radius: 12px; cursor: pointer; outline: none; transition: background .15s; }
+    border-radius: var(--ha-border-radius-lg, 12px); cursor: pointer; outline: none; transition: background .15s; }
   .pump:hover, .pump:focus-visible { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
   .pump.static { cursor: default; }
   .pump.dim .bottlewrap, .pump.dim .today { opacity: .45; }
   .name-row { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; }
-  .name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+  .name { font-weight: var(--ha-font-weight-bold, 600); font-size: calc(15px * var(--ha-font-size-scale, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
   .icons { display: inline-flex; gap: 2px; --mdc-icon-size: 16px; flex: none; }
   .icons .err { color: var(--error-color); } .icons .warn { color: var(--warning-color); } .icons .boost { color: var(--primary-color); }
   .chip-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
-  .mode-chip { font-size: 11px; border: 1px solid var(--divider-color, rgba(127,127,127,.5)); border-radius: 10px; padding: 0 7px; color: var(--secondary-text-color); }
+  .mode-chip { font-size: calc(11px * var(--ha-font-size-scale, 1)); border: 1px solid var(--divider-color, rgba(127,127,127,.5)); border-radius: var(--ha-border-radius-pill, 10px); padding: 0 7px; color: var(--secondary-text-color); }
   .mode-chip.bad { border-color: var(--error-color); color: var(--error-color); }
   .bottlewrap { position: relative; width: 56px; height: 140px; margin: 8px 0 6px; }
-  .bottle { position: relative; width: 100%; height: 100%; border-radius: 8px 8px 14px 14px; overflow: hidden; background: rgba(127,127,127,.15); }
+  .bottle { position: relative; width: 100%; height: 100%; border-radius: var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px) var(--ha-border-radius-xl, 14px) var(--ha-border-radius-xl, 14px); overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); }
   .bottle.empty { background: color-mix(in srgb, var(--error-color) 12%, transparent); }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: .85; transition: height .4s; }
-  .tick { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255,255,255,.4); }
-  .pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px;
-    color: #fff; text-shadow: 0 0 4px rgba(0,0,0,.7); }
+  .tick { position: absolute; left: 0; right: 0; height: 1px; background: color-mix(in srgb, var(--text-primary-color, #fff) 40%, transparent); }
+  .pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: var(--ha-font-weight-bold, 700); font-size: var(--ha-font-size-m, 14px);
+    color: var(--text-primary-color, #fff); text-shadow: 0 0 4px rgba(0,0,0,.7); }
   .empty .pct { color: var(--error-color); text-shadow: none; }
-  .outline { position: absolute; inset: 0; border-radius: 8px 8px 14px 14px; box-shadow: inset 0 0 0 2px var(--secondary-text-color); }
+  .outline { position: absolute; inset: 0; border-radius: var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px) var(--ha-border-radius-xl, 14px) var(--ha-border-radius-xl, 14px); box-shadow: inset 0 0 0 2px var(--secondary-text-color); }
   .empty .outline { box-shadow: inset 0 0 0 2px var(--error-color); }
   .untracked .outline { box-shadow: none; border: 2px dashed var(--secondary-text-color); box-sizing: border-box; }
-  .scale { position: absolute; left: calc(100% + 6px); top: 0; bottom: 0; font-size: 10px; color: var(--secondary-text-color); }
+  .scale { position: absolute; left: calc(100% + 6px); top: 0; bottom: 0; font-size: var(--ha-font-size-xs, 10px); color: var(--secondary-text-color); }
   .mark { position: absolute; left: 0; line-height: 12px; white-space: nowrap; }
-  .amount { font-size: 13px; text-align: center; }
-  .days { font-size: 12px; color: var(--secondary-text-color); text-align: center; }
+  .amount { font-size: calc(13px * var(--ha-font-size-scale, 1)); text-align: center; }
+  .days { font-size: var(--ha-font-size-s, 12px); color: var(--secondary-text-color); text-align: center; }
   .days.warn { color: var(--warning-color); } .days.low { color: var(--error-color); }
   .today { width: 100%; max-width: 150px; margin-top: 4px; }
-  .sub { font-size: 11px; color: var(--secondary-text-color); text-align: center; margin-top: 2px; }
+  .sub { font-size: calc(11px * var(--ha-font-size-scale, 1)); color: var(--secondary-text-color); text-align: center; margin-top: 2px; }
   .sub.boosted { color: var(--primary-color); }
-  .run { font-size: 12px; color: var(--primary-color); display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-  .run .btn { padding: 1px 10px; font-size: 12px; }
+  .run { font-size: var(--ha-font-size-s, 12px); color: var(--primary-color); display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .run .btn { padding: 1px 10px; font-size: var(--ha-font-size-s, 12px); }
   .run-bar { width: 100%; max-width: 150px; }
   .run-bar > i { background: var(--primary-color); }
 `;
@@ -1157,14 +1157,14 @@ LgalDoserPumpCard.css = LgalDoserCard.css + `
   .info.solo { grid-template-columns: 1fr; }
   .left .pump { cursor: pointer; }
   .list { display: flex; flex-direction: column; min-width: 0; }
-  .grp { font-size: .8em; font-weight: 500; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em;
+  .grp { font-size: .8em; font-weight: var(--ha-font-weight-medium, 500); color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em;
     margin: 10px 4px 2px; }
   .grp:first-child { margin-top: 0; }
-  .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 4px; border-radius: 8px;
-    cursor: pointer; font-size: 14px; outline: none; }
+  .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 4px; border-radius: var(--ha-border-radius-md, 8px);
+    cursor: pointer; font-size: var(--ha-font-size-m, 14px); outline: none; }
   .kv:hover, .kv:focus-visible { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
   .kv .k { color: var(--secondary-text-color); min-width: 0; }
-  .kv .v { text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+  .kv .v { text-align: right; font-weight: var(--ha-font-weight-medium, 500); overflow-wrap: anywhere; }
 `;
 
 // -- manual dosing card ------------------------------------------------------------------------
@@ -1742,8 +1742,8 @@ class LgalDoserScheduleCard extends LgalBase {
 
 LgalDoserScheduleCard.css = `
   .toprow { display: flex; justify-content: flex-end; margin-top: -4px; }
-  .track { position: relative; height: 26px; border-radius: 8px; background: rgba(127,127,127,.15); }
-  .track i { position: absolute; top: 4px; width: 3px; height: 18px; margin-left: -1px; border-radius: 2px; }
+  .track { position: relative; height: 26px; border-radius: var(--ha-border-radius-md, 8px); background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); }
+  .track i { position: absolute; top: 4px; width: 3px; height: 18px; margin-left: -1px; border-radius: var(--ha-border-radius-sm, 2px); }
   .track i.draft { background: var(--primary-color); }
   .track i.dev { background: var(--secondary-text-color); opacity: .45; top: 2px; height: 22px; }
   .track i.past { opacity: .4; }
@@ -2020,7 +2020,7 @@ class LgalDoserCalibrationCard extends LgalBase {
 LgalDoserCalibrationCard.css = `
   .step { display: flex; align-items: center; gap: 10px; min-height: 36px; flex-wrap: wrap; }
   .step .grow { flex: 1; min-width: 140px; }
-  .num-badge { width: 22px; height: 22px; border-radius: 50%; background: var(--primary-color); color: var(--text-primary-color, #fff);
+  .num-badge { width: 22px; height: 22px; border-radius: var(--ha-border-radius-circle, 50%); background: var(--primary-color); color: var(--text-primary-color, #fff);
     font-size: .8em; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 `;
 
@@ -2261,13 +2261,11 @@ class LgalDoserDeviceCard extends LgalBase {
     const e = d.ents;
     const pumps = [...d.pumps.values()].sort((a, b) => a.n - b.n);
     let html = "";
-    if (this._on("show_controls") && e.restart) html += `<div class="actions">
-        ${e.restart ? `<button class="btn" data-act="restart">${esc(this.t("restart"))}</button>` : ""}</div>`;
     if (e.led_night_mode && st(hass, e.led_night_mode) && this._on("show_led")) {
       const on = isOn(hass, e.led_night_mode);
       const tm = (x) => (val(hass, x) || "").slice(0, 5);
       html += `<div class="section">${esc(this.t("ledNight"))}</div>
-        <div class="row"><span>${esc(this.t("ledNight"))}</span><div class="chips">
+        <div class="row"><span>${esc(this.t("ledNightRow"))}</span><div class="chips">
           <button class="chip ${on ? "on" : ""}" data-act="led" data-v="on">${esc(this.t("on"))}</button>
           <button class="chip ${on ? "" : "on"}" data-act="led" data-v="off">${esc(this.t("off"))}</button></div></div>
         ${on && e.led_night_start ? `<div class="row"><span>${esc(this.t("ledFrom"))} / ${esc(this.t("ledTo"))}</span><span class="ctl">
@@ -2295,12 +2293,17 @@ class LgalDoserDeviceCard extends LgalBase {
         <div class="actions">${this._dirty ? `<span class="badge dirty">${esc(this.t("unsaved"))}</span><span class="spacer"></span><button class="btn" data-act="resetlocks">${esc(this.t("reload"))}</button>` : ""}
           <button class="btn primary" data-act="savelocks" ${!this._dirty || problems.length || this._busy ? "disabled" : ""}>${esc(this.t("saveLocks"))}</button></div>`;
     }
+    // firmware and restart at the bottom: both are about the device itself
+    const restart = this._on("show_controls") && e.restart ? `<button class="btn" data-act="restart">${esc(this.t("restart"))}</button>` : "";
     if (e.firmware && st(hass, e.firmware) && this._on("show_firmware")) {
       const a = st(hass, e.firmware).attributes || {};
       html += `<div class="section">${esc(this.t("firmware"))}</div>
         <div class="row"><span>${esc(this.t("installed", { v: a.installed_version || "–" }))}${a.latest_version && a.latest_version !== a.installed_version
           ? ` · <strong>${esc(this.t("latest", { v: a.latest_version }))}</strong>` : ` · ${esc(this.t("upToDate"))}`}</span>
-          <button class="link" data-act="fw">${esc(this.t("details"))}</button></div>`;
+          <button class="link" data-act="fw">${esc(this.t("details"))}</button></div>
+        ${restart ? `<div class="actions">${restart}</div>` : ""}`;
+    } else if (restart) {
+      html += `<div class="actions">${restart}</div>`;
     }
     return html;
   }
@@ -2372,7 +2375,19 @@ LgalDoserDeviceCard.css = `
 // -- history card ------------------------------------------------------------------------------
 
 class LgalDoserHistoryCard extends HTMLElement {
-  constructor() { super(); this.attachShadow({ mode: "open" }); this._data = null; this._loading = false; this._at = 0; }
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._data = null; this._loading = false; this._at = 0; this._w = 0; }
+  // the chart is drawn at the card's own width in CSS pixels: text and height stay the same on any screen
+  connectedCallback() {
+    if (!this._ro && window.ResizeObserver) {
+      this._ro = new ResizeObserver(() => {
+        const w = this._chartWidth();
+        if (w && Math.abs(w - this._w) > 4) { this._w = w; if (this._hass) this._render(); }
+      });
+    }
+    if (this._ro) this._ro.observe(this);
+  }
+  disconnectedCallback() { if (this._ro) this._ro.disconnect(); }
+  _chartWidth() { return Math.max(0, Math.round(this.clientWidth - 32)); } // ha-card padding 16 px each side
   setConfig(config) { this._config = { days: 14, ...config }; this._days = Number(this._config.days) || 14; this._data = null; if (this._hass) this._load(); }
   set hass(hass) {
     const first = !this._hass;
@@ -2388,6 +2403,9 @@ class LgalDoserHistoryCard extends HTMLElement {
     return cardForm([
       { name: "device", selector: { device: { integration: DOMAIN } } },
       { name: "days", default: 14, selector: { select: { options: ["7", "14", "30", "60", "90"] } } },
+      { name: "chart", default: "bars", selector: { select: { mode: "dropdown", options: [
+        { value: "bars", label: t(LOCALE ? { locale: { language: LOCALE } } : null, "chartBars") },
+        { value: "lines", label: t(LOCALE ? { locale: { language: LOCALE } } : null, "chartLines") }] } } },
       { name: "title", selector: { text: {} } },
     ], this.display, { device: "doserOrPump" });
   }
@@ -2419,7 +2437,8 @@ class LgalDoserHistoryCard extends HTMLElement {
     if (onlyPump) pumps = pumps.filter((n) => n === onlyPump);
     if (Array.isArray(this._config.pumps) && this._config.pumps.length) pumps = pumps.filter((n) => this._config.pumps.map(Number).includes(n));
     const days = data ? data.days || [] : [];
-    const W = 600, H = 180, L = 36, B = 22, T = 8;
+    if (!this._w) this._w = this._chartWidth();
+    const W = Math.max(240, this._w || 600), H = 150, L = 32, B = 20, T = 8;
     const totals = days.map((day) => pumps.reduce((a, n) => a + (day.ml[n - 1] || 0), 0));
     const max = Math.max(1, ...days.map((day) => Math.max(0, ...pumps.map((n) => day.ml[n - 1] || 0))));
     const step = Math.pow(10, Math.floor(Math.log10(max)));
@@ -2429,13 +2448,21 @@ class LgalDoserHistoryCard extends HTMLElement {
     const y = (v) => T + (H - T - B) * (1 - v / top);
     const todayIso = localDate();
     const nameOf = (n) => (data && data.names && data.names[String(n)]) || tr("pump", { n });
-    const bars = days.map((day, i) => pumps.map((n, k) => {
+    const tip = (day, n) => `${esc(day.date)} · ${esc(nameOf(n))}: ${fmt(day.ml[n - 1] || 0)} ml, ${day.doses[n - 1]} ×${day.skipped[n - 1] ? `, ${day.skipped[n - 1]} ⨯` : ""}`;
+    const cx = (i) => L + i * gw + gw / 2;
+    // lines: one per pump through the days (a dot each day, for the tooltip); bars: a group of bars per day
+    const lines = () => pumps.map((n) => {
+      const pts = days.map((day, i) => `${cx(i).toFixed(1)},${y(day.ml[n - 1] || 0).toFixed(1)}`);
+      return `<polyline points="${pts.join(" ")}" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke:${seriesColor(n)}"/>`
+        + days.map((day, i) => `<circle cx="${cx(i).toFixed(1)}" cy="${y(day.ml[n - 1] || 0).toFixed(1)}" r="${days.length > 31 ? 1.5 : 2.5}" style="fill:${seriesColor(n)}"><title>${tip(day, n)}</title></circle>`).join("");
+    }).join("");
+    const bars = this._config.chart === "lines" ? lines() : days.map((day, i) => pumps.map((n, k) => {
       const v = day.ml[n - 1] || 0;
       const x = L + i * gw + gw * 0.1 + k * bw;
       return `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${(H - B - y(v)).toFixed(1)}" rx="1.5" style="fill:${seriesColor(n)}">
-        <title>${esc(day.date)} · ${esc(nameOf(n))}: ${fmt(v)} ml, ${day.doses[n - 1]} ×${day.skipped[n - 1] ? `, ${day.skipped[n - 1]} ⨯` : ""}</title></rect>`;
+        <title>${tip(day, n)}</title></rect>`;
     }).join("")).join("");
-    const labelEvery = Math.ceil(days.length / 8);
+    const labelEvery = Math.ceil(days.length / Math.max(2, Math.floor((W - L) / 56))); // a date needs about 56 px
     const labels = days.map((day, i) => (i % labelEvery === 0 || i === days.length - 1)
       ? `<text x="${(L + i * gw + gw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${day.date === todayIso ? esc(tr("todayShort")) : esc(new Date(`${day.date}T12:00:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "numeric" }))}</text>` : "").join("");
     const showTitle = this._config.show_title !== false;
@@ -2444,7 +2471,7 @@ class LgalDoserHistoryCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>${BASE_CSS}
         svg { width: 100%; height: auto; display: block; }
-        svg text { font-size: 11px; fill: var(--secondary-text-color); }
+        svg text { font-size: var(--ha-font-size-xs, 10px); fill: var(--secondary-text-color); }
         svg line { stroke: var(--divider-color, rgba(127,127,127,.3)); }
         .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .85em; margin-top: 8px; }
         .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
@@ -2455,7 +2482,7 @@ class LgalDoserHistoryCard extends HTMLElement {
           ${showRange ? `<div class="chips">${[7, 14, 30, 60, 90].map((n) => `<button class="chip ${n === this._days ? "on" : ""}" data-days="${n}">${n}</button>`).join("")}</div>` : ""}</div>` : ""}
         ${this._err ? `<div class="msg err">${esc(this._err)}</div>` : ""}
         ${!data ? `<div class="muted">…</div>` : !days.length || !totals.some((x) => x > 0) ? `<div class="muted">${esc(tr("noData"))}</div>` : `
-          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("history"))}">${grid}${bars}${labels}</svg>`}
+          <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(tr("history"))}">${grid}${bars}${labels}</svg>`}
         ${this._config.show_legend === false ? "" : `<div class="legend">${pumps.map((n) => `<span><i style="background:${seriesColor(n)}"></i>${esc(nameOf(n))}: ${fmt(days.reduce((a, day) => a + (day.ml[n - 1] || 0), 0), 1)} ml</span>`).join("")}</div>`}
       </ha-card>`;
     this.shadowRoot.querySelectorAll("[data-days]").forEach((el) => el.addEventListener("click", () => { this._days = Number(el.dataset.days); this._load(); }));

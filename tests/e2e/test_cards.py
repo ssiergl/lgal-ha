@@ -197,3 +197,37 @@ def test_overview_opens_the_pump_page_and_back(page: Page, ha: HomeAssistant) ->
     page.locator("hui-root ha-icon-button-arrow-prev").click()
     expect(page).to_have_url(re.compile(rf"/{STRATEGY_DASHBOARD}/doser$"))
     expect(page.locator('lgal-doser-card .pump[data-p="2"]')).to_be_visible()
+
+
+# -- history: drawn at the card's own width, so text and height do not grow with the screen ---------
+
+
+@pytest.mark.parametrize("width", [1400, 500])
+def test_history_chart_is_not_scaled(page: Page, ha: HomeAssistant, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 1000})
+    ha.show(page, [{"type": "custom:lgal-doser-history-card"}])
+    svg = page.locator("lgal-doser-history-card svg")
+    expect(svg).to_be_visible()
+    size = svg.evaluate("(s) => { const r = s.getBoundingClientRect(); return [r.width, r.height, s.viewBox.baseVal.width, s.viewBox.baseVal.height]; }")
+    shown_w, shown_h, view_w, view_h = size
+    assert abs(shown_w - view_w) <= 6, size
+    assert abs(shown_h - view_h) <= 6 and view_h == 150, size
+
+
+def test_history_as_lines(page: Page, ha: HomeAssistant) -> None:
+    ha.show(page, [{"type": "custom:lgal-doser-history-card", "chart": "lines"}])
+    card = page.locator("lgal-doser-history-card")
+    expect(card.locator("svg polyline").first).to_be_attached()
+    assert card.locator("svg rect").count() == 0
+
+
+def test_text_follows_the_users_text_size(page: Page, ha: HomeAssistant) -> None:
+    """Font sizes come from Home Assistant's variables, so the text size of the user profile applies."""
+    ha.show(page, [{"type": "custom:lgal-doser-card"}])
+    name = page.locator("lgal-doser-card .name").first
+    expect(name).to_be_visible()
+    size = lambda: name.evaluate("(el) => parseFloat(getComputedStyle(el).fontSize)")  # noqa: E731
+    before = size()
+    page.evaluate("() => document.documentElement.style.setProperty('--ha-font-size-scale', '1.5')")
+    page.wait_for_timeout(200)
+    assert size() >= before * 1.4

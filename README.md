@@ -204,13 +204,15 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.5.2
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.5.3
       type: module
 ```
 
 All cards have a visual editor and find the doser and its pumps on their own. Colours, surfaces,
-buttons and fields come from your Home Assistant theme; the texts follow the user's language (German
-or English).
+buttons and fields come from your Home Assistant theme, and so do the font sizes and weights, the
+rounding of corners and the dialog's backdrop (`--ha-font-size-*`, `--ha-font-weight-*`,
+`--ha-border-radius-*`): the text size set in the user profile applies to the cards too. The texts
+follow the user's language (German or English).
 
 ### Dashboard template
 
@@ -306,12 +308,14 @@ type: custom:lgal-doser-device-card
 
 ### History — `custom:lgal-doser-history-card`
 
-Dosed ml per day and pump as bars (7/14/30/60/90 days to choose), with the totals per pump.
+Dosed ml per day and pump as bars or lines (7/14/30/60/90 days to choose), with the totals per pump.
+The chart is drawn at the card's width: text and height stay the same on a phone and a wide screen.
 
 ```yaml
 type: custom:lgal-doser-history-card
 # device: <doser or pump device id>   # a pump device shows only that pump
 # days: 14
+# chart: bars                         # or lines
 ```
 
 ## REST/WebSocket or MQTT?
