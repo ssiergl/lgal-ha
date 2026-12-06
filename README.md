@@ -196,7 +196,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.4.1
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.4.2
       type: module
 ```
 
@@ -228,7 +228,8 @@ with progress and a stop button, and small icons for alarms, warnings and boost.
 pump's page (`navigation_path`); without one the more-info dialog of the pump's activity.
 
 The pumps sit side by side as the card's width allows: all in one row, else four per row, else two,
-and one per row on a phone (never three and two).
+and one per row on a phone or in a browser window up to about 500 px (never three and two).
+`max_columns: 4` keeps it at four or fewer, even where all five would fit.
 
 ```yaml
 type: custom:lgal-doser-card
@@ -236,9 +237,28 @@ type: custom:lgal-doser-card
 # pumps: [1, 2, 3]                    # optional; default: every fitted pump
 # title: Dosing                       # optional; no title by default
 # navigation_path: pump-{pump}        # a view of this dashboard ({pump} = pump number) or an absolute path
-# show_controls: true                 # stop buttons
-# show_scale / show_amount / show_days_left / show_today / show_next: true
+# max_columns: 4                      # at most this many pumps per row
+# show_alerts / show_icons / show_mode / show_controls / show_scale / show_amount /
+# show_days_left / show_today / show_next: true
 ```
+
+### What a card shows
+
+Every card has a **Display** section in its editor with a switch for each part that can be left out,
+all on by default (`show_…: false` in YAML). The parts a card needs to work (amounts, the start and save
+buttons, the calibration steps) always stay.
+
+| Card | Switches |
+|---|---|
+| Overview | max. pumps per row, alarms and warnings, icons, operating mode and *Paused*, stop buttons, ml scale, amount left, range, today, next dose |
+| Pump overview | title, alarms and warnings, container, values: dosing / container / pump |
+| Manual dosing | title, speed, dosed today and daily limit, ask before dosing (`confirm`), fill / empty the tube |
+| Schedule | title, 24 h bar, wizards, weekdays, after a power cut |
+| Boost | title, explanation, preview from the device |
+| Calibration | title, calibration status |
+| Pump settings | title, name, mode, speed, daily limit, container, warning thresholds, calibration reminder, pump tube, advanced |
+| Device | title, stop / restart, LED night mode, lock times, firmware |
+| History | title, choice of days, legend |
 
 ### Cards for one pump
 

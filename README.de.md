@@ -93,7 +93,8 @@ navigation_path: pump-{pump}            # Tippen öffnet diese Ansicht ({pump} =
 ```
 
 Die Pumpen stehen nebeneinander, so weit die Breite der Karte reicht: alle in einer Reihe, sonst vier,
-sonst zwei je Reihe, auf dem Handy eine (nie drei und zwei).
+sonst zwei je Reihe, auf dem Handy und im Browserfenster bis etwa 500 px eine (nie drei und zwei).
+`max_columns: 4` begrenzt auf höchstens vier, auch wo alle fünf passen würden.
 
 Die Karten für eine Pumpe (`device: <Pumpengerät>` oder der Doser plus `pump: 2`), etwa für eine
 eigene Unterseite je Pumpe:
@@ -108,6 +109,14 @@ eigene Unterseite je Pumpe:
 | `custom:lgal-doser-pump-settings-card` | Name, Betriebsart, Geschwindigkeit, Tageslimit, Behälter, „Bei leerem Behälter“, Schwellen, Erinnerung, Pumpenschlauch; nach dem Auffüllen das Angebot, die fehlende Menge als Boost nachzuholen |
 | `custom:lgal-doser-device-card` | (Doser) Alle stoppen, Neustart, Nachtmodus der Status-LED, Sperrzeiten (ablehnen / warten / nachfragen), Firmware |
 | `custom:lgal-doser-history-card` | dosierte ml je Tag und Pumpe (7/14/30/60/90 Tage) |
+
+**Was eine Karte zeigt:** Im Editor jeder Karte gibt es den Bereich **Anzeige** mit einem Schalter für
+jeden Teil, der wegfallen darf, alle standardmäßig an (`show_…: false` in YAML): z. B. Titel, Alarme,
+ml-Skala, Reichweite, nächste Dosis (Übersicht), die Wertegruppen (Pumpen-Übersicht), Geschwindigkeit,
+Nachfrage vor dem Dosieren, Schlauch füllen/leeren (Manuell), 24-h-Balken, Assistenten, Wochentage
+(Dosierplan), Erklärung und Vorschau (Boost), Kalibrierstatus, jeden Abschnitt der Pumpeneinstellungen
+und der Gerätekarte, Tagesauswahl und Legende (Historie). Was eine Karte zum Arbeiten braucht (Mengen,
+Start- und Speichern-Tasten, die Kalibrierschritte), bleibt immer.
 
 Alle Karten haben einen visuellen Editor, finden Doser und Pumpen selbst, nehmen Farben, Flächen und
 Bedienelemente aus dem Theme und sprechen Deutsch oder Englisch je nach Sprache des Benutzers.

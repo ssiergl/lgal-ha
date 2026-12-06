@@ -10,8 +10,9 @@
  *   pumps: [1, 2]                              opens its page: navigation_path, a view path of this
  *   navigation_path: pump-{pump}               dashboard ("pump-{pump}") or an absolute one
  *   title: Dosing                              ("/lgal-doser/pump-{pump}"); without it the pump's
+ *   max_columns: 4                             activity opens in the more-info dialog. Pumps per
  *   show_controls / show_scale / show_amount / show_days_left / show_today / show_next: true
- *                                              activity opens in the more-info dialog.
+ *                                              row: as many as fit, at most max_columns.
  *
  *   One card per task, for one pump (device: the pump device, or the doser plus "pump: 2";
  *   without either the first pump of the first doser):
@@ -27,6 +28,8 @@
  *   Dashboard template (Settings > Dashboards > Add dashboard > "LGAL Doser"):
  *   strategy: { type: custom:lgal-doser }      an overview per doser and a sub page per pump
  *
+ * Every card: show_<part>: false leaves a part out (the editor's "Display" section; all on by default).
+ *
  * The cards find the entities through the entity registry (platform + translation key), so renamed
  * entity ids keep working. Actions go through the integration's actions (lg_aquatic_life.*) and the
  * entities' own actions (number.set_value, select.select_option, …).
@@ -34,7 +37,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.4.1";
+const VERSION = "0.4.2";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -155,6 +158,23 @@ const TEXTS = {
     // history
     history: "History", noData: "No data yet.", todayShort: "today",
     infoTitle: "Overview", grpDosing: "Dosing", grpContainer: "Container", grpPump: "Pump", lessDay: "< 1 day", day1: "1 day", daysN: "{n} days", limitOff: "off",
+    // card editor
+    cfg_device: "Pump (or the doser plus a pump number)", cfg_pump: "Pump number (with the doser)", cfg_title: "Title",
+    cfg_doser: "Doser (optional; a pump device shows only that pump)", cfg_doserOnly: "Doser (optional)", cfg_doserOrPump: "Doser or pump (optional)",
+    cfg_days: "Days", cfg_navigation_path: "Pump page on tap (view path, {pump} = pump number; empty = more info)",
+    cfg_display: "Display", cfg_max_columns: "At most this many pumps per row (empty = as many as fit)",
+    cfg_show_title: "Title", cfg_show_alerts: "Alarms and warnings", cfg_show_icons: "Alarm, warning and boost icons",
+    cfg_show_mode: "Operating mode and \"Paused\"", cfg_show_controls: "Stop buttons", cfg_show_scale: "ml scale",
+    cfg_show_amount: "Amount left", cfg_show_days_left: "Range in days", cfg_show_today: "Today's progress", cfg_show_next: "Next dose",
+    cfg_show_container: "Container", cfg_show_dosing_values: "Values: dosing", cfg_show_container_values: "Values: container",
+    cfg_show_pump_values: "Values: pump", cfg_show_speed: "Speed", cfg_show_usage: "Dosed today and daily limit",
+    cfg_show_prime: "Fill the tube", cfg_show_drain: "Drain the tube", cfg_confirm: "Ask before dosing",
+    cfg_show_bar: "24 h bar", cfg_show_wizards: "Wizards", cfg_show_days: "Weekdays", cfg_show_power_loss: "After a power cut",
+    cfg_show_hint: "Explanation", cfg_show_preview: "Preview from the device", cfg_show_status: "Calibration status",
+    cfg_show_name: "Name", cfg_show_limit: "Daily limit", cfg_show_thresholds: "Warning thresholds (days)",
+    cfg_show_reminder: "Calibration reminder", cfg_show_tube: "Pump tube", cfg_show_advanced: "Advanced (direction, retract)",
+    cfg_show_led: "LED night mode", cfg_show_locks: "Lock times", cfg_show_firmware: "Firmware",
+    cfg_show_range: "Choice of days", cfg_show_legend: "Legend",
   },
   de: {
     pump: "Pumpe {n}", none: "Kein LGAL Doser gefunden. Füge ihn mit der Integration LG Aquatic Life hinzu.",
@@ -255,6 +275,22 @@ const TEXTS = {
     restart: "Neu starten…", restartConfirm: "Den Doser jetzt neu starten? Laufende Dosierungen stoppen.", on: "An",
     history: "Historie", noData: "Noch keine Daten.", todayShort: "heute",
     infoTitle: "Übersicht", grpDosing: "Dosierung", grpContainer: "Behälter", grpPump: "Pumpe", lessDay: "< 1 Tag", day1: "1 Tag", daysN: "{n} Tage", limitOff: "aus",
+    cfg_device: "Pumpe (oder der Doser plus Pumpennummer)", cfg_pump: "Pumpennummer (beim Doser)", cfg_title: "Titel",
+    cfg_doser: "Doser (optional; ein Pumpengerät zeigt nur diese Pumpe)", cfg_doserOnly: "Doser (optional)", cfg_doserOrPump: "Doser oder Pumpe (optional)",
+    cfg_days: "Tage", cfg_navigation_path: "Pumpenseite beim Tippen (Ansichtspfad, {pump} = Pumpennummer; leer = Mehr-Info)",
+    cfg_display: "Anzeige", cfg_max_columns: "Höchstens so viele Pumpen je Reihe (leer = so viele wie passen)",
+    cfg_show_title: "Titel", cfg_show_alerts: "Alarme und Warnungen", cfg_show_icons: "Symbole für Alarm, Warnung und Boost",
+    cfg_show_mode: "Betriebsart und „Pausiert“", cfg_show_controls: "Stopp-Tasten", cfg_show_scale: "ml-Skala",
+    cfg_show_amount: "Restmenge", cfg_show_days_left: "Reichweite in Tagen", cfg_show_today: "Fortschritt heute", cfg_show_next: "Nächste Dosis",
+    cfg_show_container: "Behälter", cfg_show_dosing_values: "Werte: Dosierung", cfg_show_container_values: "Werte: Behälter",
+    cfg_show_pump_values: "Werte: Pumpe", cfg_show_speed: "Geschwindigkeit", cfg_show_usage: "Heute dosiert und Tageslimit",
+    cfg_show_prime: "Schlauch füllen", cfg_show_drain: "Schlauch leeren", cfg_confirm: "Vor dem Dosieren nachfragen",
+    cfg_show_bar: "24-h-Balken", cfg_show_wizards: "Assistenten", cfg_show_days: "Wochentage", cfg_show_power_loss: "Nach Stromausfall",
+    cfg_show_hint: "Erklärung", cfg_show_preview: "Vorschau vom Gerät", cfg_show_status: "Kalibrierstatus",
+    cfg_show_name: "Name", cfg_show_limit: "Tageslimit", cfg_show_thresholds: "Warnschwellen (Tage)",
+    cfg_show_reminder: "Kalibrier-Erinnerung", cfg_show_tube: "Pumpenschlauch", cfg_show_advanced: "Erweitert (Drehrichtung, Rückzug)",
+    cfg_show_led: "LED-Nachtmodus", cfg_show_locks: "Sperrzeiten", cfg_show_firmware: "Firmware",
+    cfg_show_range: "Auswahl der Tage", cfg_show_legend: "Legende",
   },
 };
 
@@ -264,6 +300,22 @@ function t(hass, key, vars) {
   let s = key in table ? table[key] : key in TEXTS.en ? TEXTS.en[key] : key;
   if (vars && typeof s === "string") for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
   return s;
+}
+
+// -- card editor -------------------------------------------------------------------------------
+
+/**
+ * The visual editor of a card: its fields, then "Display" with a switch for each part of the card
+ * that can be hidden (all on by default). Labels in the user's language.
+ */
+function cardForm(fields, display, labels = {}) {
+  const tr = (k) => t(LOCALE ? { locale: { language: LOCALE } } : null, k);
+  const schema = [...fields];
+  if (display.length) {
+    schema.push({ name: "display", type: "expandable", flatten: true, title: tr("cfg_display"),
+      schema: display.map((k) => (typeof k === "string" ? { name: k, default: true, selector: { boolean: {} } } : k)) });
+  }
+  return { schema, computeLabel: (s) => tr(`cfg_${labels[s.name] || s.name}`) };
 }
 
 // -- small helpers -----------------------------------------------------------------------------
@@ -512,6 +564,7 @@ const BASE_CSS = `
   .bar { height: 6px; border-radius: 3px; background: rgba(127,127,127,.3); overflow: hidden; }
   .bar > i { display: block; height: 100%; background: var(--accent-color, var(--primary-color)); transition: width .4s; }
   .status { display: flex; flex-direction: column; gap: 6px; }
+  [hidden] { display: none !important; }
   .msg { font-size: .9em; }
   .msg.err, .error { color: var(--error-color); font-size: .9em; }
   .msg.ok { color: var(--success-color, #4caf50); }
@@ -601,18 +654,19 @@ class LgalBase extends HTMLElement {
   getCardSize() { return 4; }
   getGridOptions() { return { columns: "full", rows: "auto" }; }
   static getStubConfig() { return {}; }
+  /** What can be hidden, in the editor's order (show_*: false hides it). */
+  static display = ["show_title"];
   static getConfigForm() {
-    return {
-      schema: [
-        { name: "device", selector: { device: { integration: DOMAIN } } },
-        { name: "pump", selector: { number: { min: 1, max: 5, mode: "box" } } },
-        { name: "title", selector: { text: {} } },
-      ],
-      computeLabel: (s) => ({ device: "Pump (or the doser plus a pump number)", pump: "Pump number (with the doser)", title: "Title" })[s.name],
-    };
+    return cardForm([
+      { name: "device", selector: { device: { integration: DOMAIN } } },
+      { name: "pump", selector: { number: { min: 1, max: 5, mode: "box" } } },
+      { name: "title", selector: { text: {} } },
+    ], this.display);
   }
 
   t(key, vars) { return t(this._hass, key, vars); }
+  /** A display option: on unless set to false. */
+  _on(key) { return !this._config || this._config[key] !== false; }
   get embedded() { return !!(this._config && this._config.embedded); }
   _pump() { return pickPump(this._hass, this._config); }
   _configChanged() {}
@@ -642,7 +696,7 @@ class LgalBase extends HTMLElement {
     if (this.embedded) {
       this._root.innerHTML = `<div class="card embedded">${body}${msg}</div>`;
     } else {
-      const title = this._title();
+      const title = this._on("show_title") ? this._title() : null;
       this._root.innerHTML = `<ha-card>${title ? `<div class="hdr"><span class="title">${esc(title)}</span></div>` : ""}<div class="card">${body}${msg}</div></ha-card>`;
     }
     this._afterRender();
@@ -769,29 +823,16 @@ function pumpProblems(hass, p, tr) {
 }
 
 class LgalDoserCard extends LgalBase {
-  static defaults = { show_controls: true, show_scale: true, show_amount: true, show_days_left: true, show_today: true, show_next: true };
+  static display = [{ name: "max_columns", selector: { number: { min: 1, max: 5, mode: "box" } } }, "show_alerts", "show_icons",
+    "show_mode", "show_controls", "show_scale", "show_amount", "show_days_left", "show_today", "show_next"];
 
   getCardSize() { return 5; }
   static getConfigForm() {
-    return {
-      schema: [
-        { name: "device", selector: { device: { integration: DOMAIN } } },
-        { name: "title", selector: { text: {} } },
-        { name: "navigation_path", selector: { text: {} } },
-        { name: "show_controls", default: true, selector: { boolean: {} } },
-        { name: "show_scale", default: true, selector: { boolean: {} } },
-        { name: "show_amount", default: true, selector: { boolean: {} } },
-        { name: "show_days_left", default: true, selector: { boolean: {} } },
-        { name: "show_today", default: true, selector: { boolean: {} } },
-        { name: "show_next", default: true, selector: { boolean: {} } },
-      ],
-      computeLabel: (s) => ({
-        device: "Doser (optional; a pump device shows only that pump)", title: "Title (optional)",
-        navigation_path: "Pump page on tap (view path, {pump} = pump number; empty = more info)",
-        show_controls: "Show stop buttons", show_scale: "Show the ml scale", show_amount: "Show the amount left",
-        show_days_left: "Show the range in days", show_today: "Show today's progress", show_next: "Show the next dose",
-      })[s.name],
-    };
+    return cardForm([
+      { name: "device", selector: { device: { integration: DOMAIN } } },
+      { name: "title", selector: { text: {} } },
+      { name: "navigation_path", selector: { text: {} } },
+    ], this.display, { device: "doser" });
   }
 
   _title() { return this._config.title || null; }
@@ -799,7 +840,8 @@ class LgalDoserCard extends LgalBase {
   _doser() { return pickDoser(this._hass, this._config.device); }
 
   // Pumps per row by the card's own width: all of them, else 4, else 2, else one per row (phones);
-  // never 3 + 2. A pump needs about 150 px (container and ml scale); two per row need 420 px.
+  // never 3 + 2. A pump needs about 150 px (container and ml scale); two per row need 470 px (one per row up to a 500 px window).
+  // max_columns caps it (e.g. 4: never all five in a row, also where a wider card would fit them).
   connectedCallback() {
     if (!this._ro && window.ResizeObserver) this._ro = new ResizeObserver(() => this._fitColumns());
     if (this._ro) this._ro.observe(this);
@@ -812,8 +854,9 @@ class LgalDoserCard extends LgalBase {
     const count = grid.children.length;
     const w = grid.clientWidth;
     if (!count || !w) return;
-    const fits = (n) => n === 1 || (n === 2 ? w >= 420 : w >= n * 150 + (n - 1) * 10);
-    const n = [count, 4, 2, 1].find((k) => k <= count && fits(k));
+    const fits = (n) => n === 1 || (n === 2 ? w >= 470 : w >= n * 150 + (n - 1) * 10);
+    const max = Math.min(count, Math.max(1, Math.floor(Number(this._config.max_columns)) || count));
+    const n = [max, 4, 2, 1].find((k) => k <= max && fits(k));
     grid.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
   }
 
@@ -842,23 +885,23 @@ class LgalDoserCard extends LgalBase {
     const hass = this._hass;
     const d = this._doser();
     if (!d) return `<div class="none">${esc(this.t("none"))}</div>`;
-    const c = this._config;
     const pumps = this._pumps(d);
+    const controls = this._on("show_controls");
     const running = pumps.some((p) => (val(hass, p.ents.activity) || "idle") !== "idle");
     const alerts = [];
-    if (d.ents.live_connection && val(hass, d.ents.live_connection) === "off") alerts.push(this.t("liveDown"));
-    for (const k of ["supply_problem", "clock_problem"]) if (isOn(hass, d.ents[k])) alerts.push(this.t(k));
-    const top = alerts.length || (running && c.show_controls) ? `<div class="top">
+    if (!this._on("show_alerts")) { /* hidden */ } else if (d.ents.live_connection && val(hass, d.ents.live_connection) === "off") alerts.push(this.t("liveDown"));
+    if (this._on("show_alerts")) for (const k of ["supply_problem", "clock_problem"]) if (isOn(hass, d.ents[k])) alerts.push(this.t(k));
+    const top = alerts.length || (running && controls) ? `<div class="top">
         ${alerts.map((a) => `<span class="warn-text"><ha-icon icon="mdi:alert"></ha-icon>${esc(a)}</span>`).join("")}
         <span class="spacer"></span>
-        ${running && c.show_controls ? `<button class="btn danger" data-act="stopall">${esc(this.t("stopAll"))}</button>` : ""}
+        ${running && controls ? `<button class="btn danger" data-act="stopall">${esc(this.t("stopAll"))}</button>` : ""}
       </div>` : "";
     return `${top}<div class="grid ${pumps.length === 1 ? "single" : ""}">${pumps.map((p) => this._column(p)).join("")}</div>`;
   }
 
   _column(p) {
     const hass = this._hass;
-    const c = this._config;
+    const on = (k) => this._on(k);
     const e = p.ents;
     const name = esc(pumpName(hass, p));
     if (!st(hass, e.activity) || val(hass, e.activity) === null) {
@@ -899,17 +942,17 @@ class LgalDoserCard extends LgalBase {
     const progress = num(attr(hass, e.activity, "progress"));
     const target = num(attr(hass, e.activity, "target_ml"));
     const done = num(attr(hass, e.activity, "done_ml"));
-    const icons = [
+    const icons = !on("show_icons") ? "" : [
       boost ? `<ha-icon class="boost" icon="mdi:rocket-launch" title="${esc(this.t("boostOn"))}"></ha-icon>` : "",
       probs.errors.length ? `<ha-icon class="err" icon="mdi:alert-circle" title="${esc(probs.errors.join("\n"))}"></ha-icon>` : "",
       probs.warns.length ? `<ha-icon class="warn" icon="mdi:alert" title="${esc(probs.warns.join("\n"))}"></ha-icon>` : "",
     ].join("");
-    const chips = [
+    const chips = !on("show_mode") ? "" : [
       mode && mode !== "auto" ? `<span class="mode-chip">${esc(this.t(mode))}</span>` : "",
       ct.paused ? `<span class="mode-chip bad">${esc(this.t("paused"))}</span>` : "",
     ].join("");
     let daysLine = "";
-    if (c.show_days_left && tracked) {
+    if (on("show_days_left") && tracked) {
       if (ct.empty) daysLine = `<div class="days low">${esc(ct.since > 0 ? sinceText(hass, ct) : this.t("container_empty"))}</div>`;
       else if (days !== null) {
         const whole = Math.floor(days);
@@ -928,18 +971,18 @@ class LgalDoserCard extends LgalBase {
             <div class="pct">${ct.empty ? esc(this.t("emptyShort")) : shown === null ? "–" : `${fmt(shown, 0)} %`}</div>
             <div class="outline"></div>
           </div>
-          ${c.show_scale && tracked ? `<div class="scale">${scale}</div>` : ""}
+          ${on("show_scale") && tracked ? `<div class="scale">${scale}</div>` : ""}
         </div>
-        ${c.show_amount ? `<div class="amount">${tracked ? `${fmt(Math.max(0, rem ?? 0), 2)} / ${fmt(cap, 2)} ml` : `<span class="muted">${esc(this.t("notTracked"))}</span>`}</div>` : ""}
+        ${on("show_amount") ? `<div class="amount">${tracked ? `${fmt(Math.max(0, rem ?? 0), 2)} / ${fmt(cap, 2)} ml` : `<span class="muted">${esc(this.t("notTracked"))}</span>`}</div>` : ""}
         ${daysLine}
-        ${c.show_today ? `<div class="today"><div class="bar"><i style="width:${todayPct}%"></i></div>
+        ${on("show_today") ? `<div class="today"><div class="bar"><i style="width:${todayPct}%"></i></div>
           <div class="sub">${esc(this.t("today", { done: fmt(dosed), target: fmt(planned) }))}</div></div>` : ""}
-        ${c.show_next ? `<div class="sub ${nextBoost ? "boosted" : ""}">${nextIso
+        ${on("show_next") ? `<div class="sub ${nextBoost ? "boosted" : ""}">${nextIso
           ? esc(this.t("next", { when: `${fmtTime(nextIso)}${nextMl !== null ? ` · ${fmt(nextMl)} ml` : ""}` }))
           : esc(this.t("noNext"))}</div>` : ""}
         ${activity !== "idle" ? `<div class="run">
             <span>${esc(this.t(activity))}${target ? ` ${fmt(done)} / ${fmt(target)} ml` : ""}</span>
-            ${c.show_controls ? `<button class="btn danger" data-act="stop" data-p="${p.n}">${esc(this.t("stop"))}</button>` : ""}
+            ${on("show_controls") ? `<button class="btn danger" data-act="stop" data-p="${p.n}">${esc(this.t("stop"))}</button>` : ""}
           </div>${progress !== null ? `<div class="bar run-bar"><i style="width:${progress}%"></i></div>` : ""}` : ""}
       </div>`;
   }
@@ -1020,21 +1063,25 @@ const PUMP_INFO = [
 
 class LgalDoserPumpCard extends LgalDoserCard {
   getCardSize() { return 8; }
-  static getConfigForm() { return LgalBase.getConfigForm(); }
+  static display = ["show_title", "show_alerts", "show_container", "show_dosing_values", "show_container_values", "show_pump_values"];
+  static getConfigForm() { return LgalBase.getConfigForm.call(this); }
   _title() { const p = this._pump(); return this._config.title ?? (p ? `${this.t("infoTitle")} · ${pumpName(this._hass, p)}` : this.t("infoTitle")); }
   _doser() { return pickDoser(this._hass, this._config.device); }
+  _on(key) { return LgalDoserPumpCard.display.includes(key) ? super._on(key) : true; }
 
   _body() {
     const hass = this._hass;
     const p = this._pump();
     if (!p) return this._missing();
     const probs = pumpProblems(hass, p, (k, v) => this.t(k, v));
-    const alerts = [...probs.errors.map((x) => `<div class="alert err">${esc(x)}</div>`), ...probs.warns.map((x) => `<div class="alert warn">${esc(x)}</div>`)].join("");
-    const groups = PUMP_INFO.map(([grp, keys]) => {
+    const alerts = !this._on("show_alerts") ? "" : [...probs.errors.map((x) => `<div class="alert err">${esc(x)}</div>`), ...probs.warns.map((x) => `<div class="alert warn">${esc(x)}</div>`)].join("");
+    const shown = { grpDosing: "show_dosing_values", grpContainer: "show_container_values", grpPump: "show_pump_values" };
+    const groups = PUMP_INFO.filter(([grp]) => this._on(shown[grp])).map(([grp, keys]) => {
       const rows = keys.map((k) => this._row(p, ...(Array.isArray(k) ? k : [k]))).join("");
       return rows ? `<div class="grp">${esc(this.t(grp))}</div>${rows}` : "";
     }).join("");
-    return `${alerts}<div class="info"><div class="left">${this._column(p)}</div><div class="list">${groups}</div></div>`;
+    const left = this._on("show_container") ? `<div class="left">${this._column(p)}</div>` : "";
+    return `${alerts}<div class="info ${left ? "" : "solo"}">${left}${groups ? `<div class="list">${groups}</div>` : ""}</div>`;
   }
 
   _row(p, key, how) {
@@ -1097,6 +1144,7 @@ LgalDoserPumpCard.css = LgalDoserCard.css + `
   .card { container-type: inline-size; }
   .info { display: grid; grid-template-columns: minmax(150px, 190px) 1fr; gap: 8px 16px; align-items: start; }
   @container (max-width: 420px) { .info { grid-template-columns: 1fr; } }
+  .info.solo { grid-template-columns: 1fr; }
   .left .pump { cursor: pointer; }
   .list { display: flex; flex-direction: column; min-width: 0; }
   .grp { font-size: .8em; font-weight: 500; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em;
@@ -1112,6 +1160,7 @@ LgalDoserPumpCard.css = LgalDoserCard.css + `
 // -- manual dosing card ------------------------------------------------------------------------
 
 class LgalDoserManualCard extends LgalBase {
+  static display = ["show_title", "show_speed", "show_usage", "confirm", "show_prime", "show_drain"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("manualTitle")} · ${pumpName(this._hass, p)}` : this.t("manualTitle")); }
   _configChanged() { this._amount = null; this._tier = null; }
   _signature() {
@@ -1159,15 +1208,15 @@ class LgalDoserManualCard extends LgalBase {
       ${empty}
       <div class="row"><span>${esc(this.t("amount"))}</span>
         <span class="ctl"><input class="num ${ok || this._amount === null ? "" : "bad"}" type="number" inputmode="decimal" min="${MIN_DOSE}" step="any" data-f="amount" value="${esc(this._amountValue(p))}"><span class="unit">ml</span></span></div>
-      ${e.speed ? `<div class="row"><span>${esc(this.t("speed"))}</span>${this._speedChips(tier)}</div>` : ""}
+      ${e.speed && this._on("show_speed") ? `<div class="row"><span>${esc(this.t("speed"))}</span>${this._speedChips(tier)}</div>` : ""}
       <div class="actions">
-        ${used !== null ? `<span class="hint spacer">${esc(this.t("usedToday", { used: fmt(used) }))}${limit ? ` · ${esc(this.t("limit", { limit: fmt(limit) }))}` : ""}</span>` : ""}
+        ${used !== null && this._on("show_usage") ? `<span class="hint spacer">${esc(this.t("usedToday", { used: fmt(used) }))}${limit ? ` · ${esc(this.t("limit", { limit: fmt(limit) }))}` : ""}</span>` : ""}
         <button class="btn primary" data-act="confirm" ${this._busy || !ok || this._blocked(p) ? "disabled" : ""}>${esc(this.t("doseBtn"))}</button>
       </div>
-      <div class="section">${esc(this.t("primeTitle"))}</div>
-      <div class="row"><span class="hint">${esc(this.t("primeHint"))}</span>${this._holdButton(holdOff("priming"), "prime")}</div>
-      <div class="section">${esc(this.t("drainTitle"))}</div>
-      <div class="row"><span class="hint">${esc(this.t("drainHint"))}</span>${this._holdButton(holdOff("draining"), "drain")}</div>`;
+      ${this._on("show_prime") ? `<div class="section">${esc(this.t("primeTitle"))}</div>
+      <div class="row"><span class="hint">${esc(this.t("primeHint"))}</span>${this._holdButton(holdOff("priming"), "prime")}</div>` : ""}
+      ${this._on("show_drain") ? `<div class="section">${esc(this.t("drainTitle"))}</div>
+      <div class="row"><span class="hint">${esc(this.t("drainHint"))}</span>${this._holdButton(holdOff("draining"), "drain")}</div>` : ""}`;
   }
 
   _input(el) {
@@ -1209,9 +1258,9 @@ class LgalDoserManualCard extends LgalBase {
     const hass = this._hass;
     if (act === "tier") { this._tier = el.dataset.v; this._render(true); }
     else if (act === "stop") this._do(() => call(hass, "stop", { device_id: p.device_id }));
-    else if (act === "confirm") this._openDialog("confirm");
+    else if (act === "confirm" && this._on("confirm")) this._openDialog("confirm");
     else if (act === "cancel") this._closeDialog();
-    else if (act === "go") {
+    else if (act === "go" || act === "confirm") {
       this._closeDialog();
       const amount = parse(this._amountValue(p));
       const speed = this._tier || val(hass, p.ents.speed);
@@ -1258,6 +1307,7 @@ class LgalDoserManualCard extends LgalBase {
 // -- schedule card -----------------------------------------------------------------------------
 
 class LgalDoserScheduleCard extends LgalBase {
+  static display = ["show_title", "show_bar", "show_wizards", "show_days", "show_power_loss"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("scheduleTitle")} · ${pumpName(this._hass, p)}` : this.t("scheduleTitle")); }
   _configChanged() { this._draft = null; this._dirty = false; this._saved = false; }
   getCardSize() { return 5; }
@@ -1387,16 +1437,16 @@ class LgalDoserScheduleCard extends LgalBase {
     const has = d.kind !== "none" && doses.length > 0;
     return `
       ${this._dirty || this._saved ? `<div class="toprow"><span class="badge ${this._dirty ? "dirty" : "saved"}">${esc(this.t(this._dirty ? "unsaved" : "saved"))}</span></div>` : ""}
-      ${this._bar(p, d, doses)}
-      <div class="wizards">
+      ${this._on("show_bar") ? this._bar(p, d, doses) : ""}
+      ${this._on("show_wizards") ? `<div class="wizards">
         <button class="link" data-act="w-new">${esc(this.t("wizardNew"))}</button>
         <button class="link" data-act="w-total" ${has ? "" : "disabled"} title="${has ? "" : esc(this.t("needsDoses"))}">${esc(this.t("wizardTotal"))}</button>
         <button class="link" data-act="w-count" ${has ? "" : "disabled"} title="${has ? "" : esc(this.t("needsDoses"))}">${esc(this.t("wizardCount"))}</button>
-      </div>
+      </div>` : ""}
       <div class="row summary"><div>${this._summary(d, doses)}
-          ${d.kind !== "none" ? `<div class="hint small">${esc(this.t("afterPowerCut"))}: ${esc(plText)}</div>` : ""}</div>
+          ${d.kind !== "none" && this._on("show_power_loss") ? `<div class="hint small">${esc(this.t("afterPowerCut"))}: ${esc(plText)}</div>` : ""}</div>
         <button class="link" data-act="edit">${esc(this.t("edit"))}</button></div>
-      ${d.kind !== "none" ? `<div class="row"><span class="muted">${esc(this.t("activeOn"))}</span>
+      ${d.kind !== "none" && this._on("show_days") ? `<div class="row"><span class="muted">${esc(this.t("activeOn"))}</span>
         ${d.days.mode === "interval"
           ? `<span class="ctl">${esc(this.t("everyN", { n: d.days.every, date: fmtDate(`${d.days.anchor}T12:00:00`) }))}</span>`
           : this._dayChips(d)}</div>` : ""}
@@ -1713,6 +1763,7 @@ const boostUnit = (plan) => (plan && plan.every_day === false ? "doses" : "days"
 const boostDay = (plan, v, n) => plan.day_ml + (Math.min(plan.day_doses, n) * v) / n;
 
 class LgalDoserBoostCard extends LgalBase {
+  static display = ["show_title", "show_hint", "show_preview"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("boostTitle")} · ${pumpName(this._hass, p)}` : this.t("boostTitle")); }
   _configChanged() { this._f = { ml: "10", by: null, n: "3" }; this._pv = null; this._pvKey = ""; }
   _signature() {
@@ -1852,13 +1903,13 @@ class LgalDoserBoostCard extends LgalBase {
     const by = this._by(p);
     return `
       ${noSchedule ? `<div class="alert warn">${esc(this.t("boostNoSchedule"))}</div>` : mode !== "auto" ? `<div class="alert warn">${esc(this.t("boostNotAuto"))}</div>` : ""}
-      <div class="hint">${esc(this.t(by === "doses" ? "boostHintDoses" : "boostHintDays"))}</div>
+      ${this._on("show_hint") ? `<div class="hint">${esc(this.t(by === "doses" ? "boostHintDoses" : "boostHintDays"))}</div>` : ""}
       <div class="row"><span>${esc(this.t("boostAmount"))}</span><span class="ctl"><input class="num" type="number" inputmode="decimal" min="0" step="any" data-f="ml" value="${esc(this._f.ml)}"><span class="unit">ml</span></span></div>
       <div class="row"><span>${esc(this.t("spreadOver"))}</span><span class="ctl">
         <input class="short" type="number" min="1" max="${by === "days" ? 30 : MAX_BOOST_DOSES}" step="1" data-f="n" value="${esc(this._f.n)}">
         <span class="chips"><button class="chip ${by === "days" ? "on" : ""}" data-act="by" data-v="days">${esc(this.t("byDays"))}</button>
           <button class="chip ${by === "doses" ? "on" : ""}" data-act="by" data-v="doses">${esc(this.t("byDoses"))}</button></span></span></div>
-      <div id="share" class="status">${this._shareHtml(p)}</div>
+      <div id="share" class="status" ${this._on("show_preview") ? "" : "hidden"}>${this._shareHtml(p)}</div>
       <div class="actions"><button class="btn primary" data-act="start" ${this._startDisabled(p) ? "disabled" : ""}>${esc(this.t("startBoost"))}</button></div>`;
   }
 
@@ -1883,6 +1934,7 @@ class LgalDoserBoostCard extends LgalBase {
 // -- calibration card --------------------------------------------------------------------------
 
 class LgalDoserCalibrationCard extends LgalBase {
+  static display = ["show_title", "show_status"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("calTitle")} · ${pumpName(this._hass, p)}` : this.t("calTitle")); }
   _configChanged() { this._target = null; this._measured = null; }
   _signature() {
@@ -1903,9 +1955,9 @@ class LgalDoserCalibrationCard extends LgalBase {
     const pending = isOn(hass, e.calibration_pending) || !!cal.pending;
     const dueAttrs = st(hass, e.calibration_due)?.attributes || {};
     const rate = num(val(hass, e.calibration));
-    const status = `<div class="row"><span>${cal.calibrated !== false && cal.calibrated_at
+    const status = `${!this._on("show_status") ? "" : `<div class="row"><span>${cal.calibrated !== false && cal.calibrated_at
       ? esc(this.t("calOk", { when: fmtDate(cal.calibrated_at) }))
-      : esc(this.t("calNever"))}</span>${rate ? `<span class="hint">${esc(this.t("calRate", { v: fmt(rate, 4) }))}</span>` : ""}</div>
+      : esc(this.t("calNever"))}</span>${rate ? `<span class="hint">${esc(this.t("calRate", { v: fmt(rate, 4) }))}</span>` : ""}</div>`}
       ${dueAttrs.tube_changed ? `<div class="alert warn">${esc(this.t("calTube"))}</div>` : isOn(hass, e.calibration_due) ? `<div class="alert warn">${esc(this.t("calDue"))}</div>` : ""}`;
     if (activity === "calibrating") return status + this._running(p);
     if (pending) {
@@ -1965,6 +2017,8 @@ LgalDoserCalibrationCard.css = `
 // -- pump settings card ------------------------------------------------------------------------
 
 class LgalDoserPumpSettingsCard extends LgalBase {
+  static display = ["show_title", "show_name", "show_mode", "show_speed", "show_limit", "show_container", "show_thresholds",
+    "show_reminder", "show_tube", "show_advanced"];
   _title() { const p = this._pump(); return this._config.title || (p ? `${this.t("settingsTitle")} · ${pumpName(this._hass, p)}` : this.t("settingsTitle")); }
   getCardSize() { return 7; }
   _signature() {
@@ -2010,33 +2064,36 @@ class LgalDoserPumpSettingsCard extends LgalBase {
     const tubeWear = num(val(hass, e.tube_wear));
     const retract = val(hass, e.retract);
     const advanced = (e.direction && st(hass, e.direction)) || (e.retract && st(hass, e.retract));
+    const on = (k) => this._on(k);
+    const box = on("show_container");
+    const thresholds = box && on("show_thresholds");
     return `
-      ${e.name ? `<div class="row"><span>${esc(this.t("name"))}</span><span class="ctl"><input class="text" type="text" maxlength="23" data-f="name" value="${esc(val(hass, e.name) || "")}" placeholder="${esc(this.t("pump", { n: p.n }))}"></span></div>` : ""}
-      ${this._chipRow("mode", this.t("mode"), MODES.map((m) => [m, this.t(m)]))}
-      ${this._chipRow("speed", this.t("speed"), TIERS.map((k) => [k, this.t(k)]))}
-      ${this._numRow("daily_limit", this.t("dailyLimit"), "ml", this.t("zeroOff"))}
+      ${e.name && on("show_name") ? `<div class="row"><span>${esc(this.t("name"))}</span><span class="ctl"><input class="text" type="text" maxlength="23" data-f="name" value="${esc(val(hass, e.name) || "")}" placeholder="${esc(this.t("pump", { n: p.n }))}"></span></div>` : ""}
+      ${on("show_mode") ? this._chipRow("mode", this.t("mode"), MODES.map((m) => [m, this.t(m)])) : ""}
+      ${on("show_speed") ? this._chipRow("speed", this.t("speed"), TIERS.map((k) => [k, this.t(k)])) : ""}
+      ${on("show_limit") ? this._numRow("daily_limit", this.t("dailyLimit"), "ml", this.t("zeroOff")) : ""}
 
-      <div class="section">${esc(this.t("container"))}</div>
-      ${ct.empty ? `<div class="alert err">${esc(ct.paused || ct.onEmpty === "pause" ? this.t("emptyPaused") : this.t("container_empty"))}${ct.since > 0 ? `<br>${esc(sinceText(hass, ct))}` : ""}</div>` : ""}
-      ${this._numRow("container_capacity", this.t("capacity"), "ml", this.t("capacityHint"), { step: "any" })}
-      ${tracked ? this._numRow("container_content", this.t("content"), "ml", "", { step: "any" }) : ""}
-      ${tracked && e.refill ? `<div class="actions"><button class="btn" data-act="refill" ${this._busy ? "disabled" : ""}>${esc(this.t("refilled"))}</button></div>` : ""}
-      ${tracked && e.on_empty && st(hass, e.on_empty) ? `${this._chipRow("on_empty", this.t("onEmpty"), [["continue", this.t("continue")], ["pause", this.t("pause")]])}
+      ${box ? `<div class="section">${esc(this.t("container"))}</div>` : ""}
+      ${box && ct.empty ? `<div class="alert err">${esc(ct.paused || ct.onEmpty === "pause" ? this.t("emptyPaused") : this.t("container_empty"))}${ct.since > 0 ? `<br>${esc(sinceText(hass, ct))}` : ""}</div>` : ""}
+      ${box ? this._numRow("container_capacity", this.t("capacity"), "ml", this.t("capacityHint"), { step: "any" }) : ""}
+      ${box && tracked ? this._numRow("container_content", this.t("content"), "ml", "", { step: "any" }) : ""}
+      ${box && tracked && e.refill ? `<div class="actions"><button class="btn" data-act="refill" ${this._busy ? "disabled" : ""}>${esc(this.t("refilled"))}</button></div>` : ""}
+      ${box && tracked && e.on_empty && st(hass, e.on_empty) ? `${this._chipRow("on_empty", this.t("onEmpty"), [["continue", this.t("continue")], ["pause", this.t("pause")]])}
         <div class="hint">${esc(this.t(`onEmptyHint_${ct.onEmpty === "pause" ? "pause" : "continue"}`))}</div>` : ""}
-      ${tracked ? this._numRow("warn_days", `${this.t("warnDays")} …`, this.t("daysUnit"), this.t("zeroDefault", { n: defWarn ?? 7 }), { short: true, step: 1 }) : ""}
-      ${tracked ? this._numRow("low_days", `${this.t("lowDays")} …`, this.t("daysUnit"), this.t("zeroDefault", { n: defLow ?? 4 }), { short: true, step: 1 }) : ""}
+      ${thresholds && tracked ? this._numRow("warn_days", `${this.t("warnDays")} …`, this.t("daysUnit"), this.t("zeroDefault", { n: defWarn ?? 7 }), { short: true, step: 1 }) : ""}
+      ${thresholds && tracked ? this._numRow("low_days", `${this.t("lowDays")} …`, this.t("daysUnit"), this.t("zeroDefault", { n: defLow ?? 4 }), { short: true, step: 1 }) : ""}
 
-      <div class="section">${esc(this.t("calTitle"))}</div>
-      ${e.remind_months ? `<div class="row"><span>${esc(this.t("remind"))}</span><span class="ctl"><select data-f="remind_months">
+      ${e.remind_months && on("show_reminder") ? `<div class="section">${esc(this.t("calTitle"))}</div>` : ""}
+      ${e.remind_months && on("show_reminder") ? `<div class="row"><span>${esc(this.t("remind"))}</span><span class="ctl"><select data-f="remind_months">
         ${remindOpts.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === remind ? "selected" : ""}>${esc(m ? this.t("months", { n: m }) : this.t("remindOff"))}</option>`).join("")}
       </select></span></div>` : ""}
 
-      <div class="section">${esc(this.t("tube"))}</div>
+      ${on("show_tube") ? `<div class="section">${esc(this.t("tube"))}</div>
       <div class="row"><span>${esc(tubeH !== null ? this.t("tubeHours", { h: fmt(tubeH, 1), limit: fmt(tubeLimit, 0) }) : "–")}${tubeWear !== null ? ` · ${fmt(tubeWear, 0)} %` : ""}</span>
         ${e.tube_replaced ? `<button class="btn" data-act="tube">${esc(this.t("tubeReplaced"))}</button>` : ""}</div>
-      ${tubeWear !== null ? `<div class="bar"><i style="width:${Math.min(100, tubeWear)}%;${tubeWear >= 100 ? "background:var(--error-color)" : tubeWear >= 80 ? "background:var(--warning-color)" : ""}"></i></div>` : ""}
+      ${tubeWear !== null ? `<div class="bar"><i style="width:${Math.min(100, tubeWear)}%;${tubeWear >= 100 ? "background:var(--error-color)" : tubeWear >= 80 ? "background:var(--warning-color)" : ""}"></i></div>` : ""}` : ""}
 
-      ${advanced ? `<div class="section">${esc(this.t("advanced"))}</div>
+      ${advanced && on("show_advanced") ? `<div class="section">${esc(this.t("advanced"))}</div>
         ${this._chipRow("direction", this.t("direction"), [["cw", this.t("cw")], ["ccw", this.t("ccw")]])}
         ${this._chipRow("retract", this.t("retract"), [["off", this.t("off")], ["global", this.t("global")], ["own", this.t("own")]])}
         ${retract === "own" ? this._numRow("retract_rev", this.t("retractRev"), "", "", { short: true, step: 0.05 }) : ""}` : ""}`;
@@ -2157,11 +2214,10 @@ LgalDoserPumpSettingsCard.css = `
 // -- device card -------------------------------------------------------------------------------
 
 class LgalDoserDeviceCard extends LgalBase {
+  static display = ["show_title", "show_controls", "show_led", "show_locks", "show_firmware"];
   static getConfigForm() {
-    return {
-      schema: [{ name: "device", selector: { device: { integration: DOMAIN } } }, { name: "title", selector: { text: {} } }],
-      computeLabel: (s) => ({ device: "Doser (optional)", title: "Title" })[s.name],
-    };
+    return cardForm([{ name: "device", selector: { device: { integration: DOMAIN } } }, { name: "title", selector: { text: {} } }],
+      this.display, { device: "doserOnly" });
   }
   getCardSize() { return 6; }
   _title() { return this._config.title || this.t("deviceTitle"); }
@@ -2196,10 +2252,10 @@ class LgalDoserDeviceCard extends LgalBase {
     const pumps = [...d.pumps.values()].sort((a, b) => a.n - b.n);
     let html = "";
     const running = pumps.some((p) => (val(hass, p.ents.activity) || "idle") !== "idle");
-    html += `<div class="actions">
+    if (this._on("show_controls")) html += `<div class="actions">
         ${e.stop_all ? `<button class="btn danger" data-act="stopall" ${running ? "" : "disabled"}>${esc(this.t("stopAll"))}</button>` : ""}
         ${e.restart ? `<button class="btn" data-act="restart">${esc(this.t("restart"))}</button>` : ""}</div>`;
-    if (e.led_night_mode && st(hass, e.led_night_mode)) {
+    if (e.led_night_mode && st(hass, e.led_night_mode) && this._on("show_led")) {
       const on = isOn(hass, e.led_night_mode);
       const tm = (x) => (val(hass, x) || "").slice(0, 5);
       html += `<div class="section">${esc(this.t("ledNight"))}</div>
@@ -2211,7 +2267,7 @@ class LgalDoserDeviceCard extends LgalBase {
         ${on && e.led_night_brightness ? `<div class="row"><span>${esc(this.t("brightness"))}</span><span class="ctl">
           <input class="short" type="number" min="0" max="100" step="1" data-f="led_night_brightness" value="${esc(fmtPlain(val(hass, e.led_night_brightness)))}"><span class="unit">%</span></span></div>` : ""}`;
     }
-    if (e.manual_during_lock && st(hass, e.manual_during_lock)) {
+    if (e.manual_during_lock && st(hass, e.manual_during_lock) && this._on("show_locks")) {
       this._ensureLocks(d);
       const problems = this._lockProblems();
       const sel = (i, k, cur) => `<select data-f="rule-${k}" data-i="${i}">${pumps.map((p) => `<option value="${p.n}" ${p.n === Number(cur) ? "selected" : ""}>${esc(pumpName(hass, p))}</option>`).join("")}</select>`;
@@ -2231,7 +2287,7 @@ class LgalDoserDeviceCard extends LgalBase {
         <div class="actions">${this._dirty ? `<span class="badge dirty">${esc(this.t("unsaved"))}</span><span class="spacer"></span><button class="btn" data-act="resetlocks">${esc(this.t("reload"))}</button>` : ""}
           <button class="btn primary" data-act="savelocks" ${!this._dirty || problems.length || this._busy ? "disabled" : ""}>${esc(this.t("saveLocks"))}</button></div>`;
     }
-    if (e.firmware && st(hass, e.firmware)) {
+    if (e.firmware && st(hass, e.firmware) && this._on("show_firmware")) {
       const a = st(hass, e.firmware).attributes || {};
       html += `<div class="section">${esc(this.t("firmware"))}</div>
         <div class="row"><span>${esc(this.t("installed", { v: a.installed_version || "–" }))}${a.latest_version && a.latest_version !== a.installed_version
@@ -2320,15 +2376,13 @@ class LgalDoserHistoryCard extends HTMLElement {
   getCardSize() { return 5; }
   getGridOptions() { return { columns: "full", rows: "auto" }; }
   static getStubConfig() { return { days: 14 }; }
+  static display = ["show_title", "show_range", "show_legend"];
   static getConfigForm() {
-    return {
-      schema: [
-        { name: "device", selector: { device: { integration: DOMAIN } } },
-        { name: "days", default: 14, selector: { select: { options: ["7", "14", "30", "60", "90"] } } },
-        { name: "title", selector: { text: {} } },
-      ],
-      computeLabel: (s) => ({ device: "Doser or pump (optional)", days: "Days", title: "Title" })[s.name],
-    };
+    return cardForm([
+      { name: "device", selector: { device: { integration: DOMAIN } } },
+      { name: "days", default: 14, selector: { select: { options: ["7", "14", "30", "60", "90"] } } },
+      { name: "title", selector: { text: {} } },
+    ], this.display, { device: "doserOrPump" });
   }
 
   async _load() {
@@ -2377,6 +2431,8 @@ class LgalDoserHistoryCard extends HTMLElement {
     const labelEvery = Math.ceil(days.length / 8);
     const labels = days.map((day, i) => (i % labelEvery === 0 || i === days.length - 1)
       ? `<text x="${(L + i * gw + gw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${day.date === todayIso ? esc(tr("todayShort")) : esc(new Date(`${day.date}T12:00:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "numeric" }))}</text>` : "").join("");
+    const showTitle = this._config.show_title !== false;
+    const showRange = this._config.show_range !== false;
     const grid = [0, 0.5, 1].map((f) => `<line x1="${L}" x2="${W}" y1="${y(top * f)}" y2="${y(top * f)}"/><text x="${L - 4}" y="${y(top * f) + 4}" text-anchor="end">${fmt(top * f, 1)}</text>`).join("");
     this.shadowRoot.innerHTML = `
       <style>${BASE_CSS}
@@ -2388,12 +2444,12 @@ class LgalDoserHistoryCard extends HTMLElement {
         .hdr .chips { margin-left: auto; }
       </style>
       <ha-card>
-        <div class="hdr"><span class="title">${esc(this._config.title || tr("history"))}</span>
-          <div class="chips">${[7, 14, 30, 60, 90].map((n) => `<button class="chip ${n === this._days ? "on" : ""}" data-days="${n}">${n}</button>`).join("")}</div></div>
+        ${showTitle || showRange ? `<div class="hdr">${showTitle ? `<span class="title">${esc(this._config.title || tr("history"))}</span>` : ""}
+          ${showRange ? `<div class="chips">${[7, 14, 30, 60, 90].map((n) => `<button class="chip ${n === this._days ? "on" : ""}" data-days="${n}">${n}</button>`).join("")}</div>` : ""}</div>` : ""}
         ${this._err ? `<div class="msg err">${esc(this._err)}</div>` : ""}
         ${!data ? `<div class="muted">…</div>` : !days.length || !totals.some((x) => x > 0) ? `<div class="muted">${esc(tr("noData"))}</div>` : `
           <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("history"))}">${grid}${bars}${labels}</svg>`}
-        <div class="legend">${pumps.map((n) => `<span><i style="background:${seriesColor(n)}"></i>${esc(nameOf(n))}: ${fmt(days.reduce((a, day) => a + (day.ml[n - 1] || 0), 0), 1)} ml</span>`).join("")}</div>
+        ${this._config.show_legend === false ? "" : `<div class="legend">${pumps.map((n) => `<span><i style="background:${seriesColor(n)}"></i>${esc(nameOf(n))}: ${fmt(days.reduce((a, day) => a + (day.ml[n - 1] || 0), 0), 1)} ml</span>`).join("")}</div>`}
       </ha-card>`;
     this.shadowRoot.querySelectorAll("[data-days]").forEach((el) => el.addEventListener("click", () => { this._days = Number(el.dataset.days); this._load(); }));
   }

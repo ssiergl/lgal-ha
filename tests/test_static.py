@@ -200,6 +200,41 @@ def test_dashboard_strategy_generates_pump_pages() -> None:
     assert all(c["device"] == "dev2" for c in cards)
 
 
+# Every card's visual editor: its fields and display switches, each with a label in both languages.
+EDITOR_JS = r"""
+const defined = new Map();
+globalThis.window = globalThis;
+globalThis.HTMLElement = class {};
+globalThis.customElements = { get: (t) => defined.get(t), define: (t, c) => defined.set(t, c) };
+console.info = () => {};
+require(process.argv[1]);
+const out = {};
+for (const [tag, cls] of defined) {
+  if (!cls.getConfigForm) continue;
+  const form = cls.getConfigForm();
+  const fields = form.schema.flatMap((f) => (f.type === "expandable" ? f.schema : [f]));
+  out[tag] = Object.fromEntries(fields.map((f) => [f.name, form.computeLabel(f)]));
+}
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_card_editors_have_display_switches_and_labels() -> None:
+    card = BASE / "frontend" / CARD_FILES[0]
+    forms = json.loads(subprocess.run(["node", "-e", EDITOR_JS, str(card)], check=True, capture_output=True, text=True).stdout)
+    assert len(forms) == 9, sorted(forms)
+    for tag, fields in forms.items():
+        assert any(k.startswith("show_") for k in fields), f"{tag}: no display switches"
+        for name, label in fields.items():
+            assert label and not label.startswith("cfg_"), f"{tag}: no label for {name}"
+    assert "max_columns" in forms["lgal-doser-card"] and "confirm" in forms["lgal-doser-manual-card"]
+    text = card.read_text("utf-8")
+    en, de = text.split("\n  de: {", 1)
+    keys = lambda block: set(re.findall(r"\b(cfg_\w+):", block))
+    assert keys(en) and keys(en) == keys(de.split("\n};", 1)[0]), "card editor labels differ between English and German"
+
+
 def test_brand_images() -> None:
     for name in ("icon.png", "icon@2x.png", "logo.png", "logo@2x.png"):
         data = (BASE / "brand" / name).read_bytes()
