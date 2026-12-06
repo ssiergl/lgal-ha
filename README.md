@@ -382,6 +382,25 @@ python3 tools/gen_translations.py custom_components/lg_aquatic_life/translations
 and a dashboard with all three cards, at `http://127.0.0.1:8123/lgal-dev` (user `dev`, password
 `dev-password`).
 
+### Browser tests
+
+`tests/e2e/` drives the cards in Chromium (Playwright) against that test bench: pumps per row of the
+overview at 1400, 1000, 768 and 500 px and with `max_columns`, the display switches of every card
+editor, read only (the option `control` off), manual dosing with `confirm: false`, and the way from the
+overview to a pump page and back.
+
+```bash
+pip install pytest-playwright
+playwright install chromium
+python3 tools/dev_ha.py   # in a second terminal, until it prints "ready"
+python -m pytest tests/e2e
+```
+
+Without pytest-playwright or a running bench they are skipped; `-m "not e2e"` leaves them out.
+They build their cards on a dashboard of their own (`lgal-e2e`, removed at the end), switch the doser
+to read only for a moment and dose 0.1 ml on the mock. `--headed` shows the browser;
+`LGAL_E2E_URL`, `LGAL_E2E_USER` and `LGAL_E2E_PASSWORD` point them at another instance.
+
 ## License
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). The LG Aquatic Life name and logo (`custom_components/lg_aquatic_life/brand/`)

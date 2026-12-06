@@ -1,0 +1,199 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The cards in a browser: overview layout, card editors, manual dosing and pump pages."""
+
+from __future__ import annotations
+
+import json
+import re
+
+import pytest
+
+pytest.importorskip("playwright", reason="pytest-playwright is not installed")
+from playwright.sync_api import Page, expect  # noqa: E402
+
+from .bench import STRATEGY_DASHBOARD, HomeAssistant  # noqa: E402
+
+PUMPS = 5  # the device mock's doser
+
+# pumps in a row: as many as the card's own width fits, at most max_columns; never 3 + 2
+PUMPS_PER_ROW = """(grid) => {
+  const rows = new Map();
+  for (const el of grid.children) { const top = Math.round(el.getBoundingClientRect().top); rows.set(top, (rows.get(top) || 0) + 1); }
+  return [...rows.values()];
+}"""
+
+
+def _expect_rows(page: Page, per_row: int, card: str = "lgal-doser-card") -> None:
+    full, rest = divmod(PUMPS, per_row)
+    want = [per_row] * full + ([rest] if rest else [])
+    grid = page.locator(f"{card} .grid").first
+    expect(grid).to_have_attribute("style", re.compile(rf"grid-template-columns: repeat\({per_row}, "))
+    assert grid.evaluate(PUMPS_PER_ROW) == want
+
+
+# -- 1. overview: pumps per row ------------------------------------------------------------------
+
+# window width -> pumps per row on the dashboard template's overview (a section across two columns;
+# below 870 px Home Assistant hides the sidebar, so 768 px gives the card more room than 1000 px)
+WIDTHS = {1400: 5, 1000: 4, 768: 4, 500: 1}
+
+
+@pytest.mark.parametrize(("width", "per_row"), WIDTHS.items())
+def test_overview_pumps_per_row(page: Page, ha: HomeAssistant, width: int, per_row: int) -> None:
+    page.set_viewport_size({"width": width, "height": 1000})
+    page.goto(f"/{STRATEGY_DASHBOARD}/doser")
+    _expect_rows(page, per_row)
+
+
+def test_overview_follows_the_window(page: Page, ha: HomeAssistant) -> None:
+    """The observer keeps the columns in step when the card's width changes after the first render."""
+    page.goto(f"/{STRATEGY_DASHBOARD}/doser")
+    _expect_rows(page, 5)
+    # no more state updates for this card: every render sets the columns too, which would hide a
+    # missing observer (the device mock changes states every few seconds)
+    card = page.locator("lgal-doser-card")
+    card.evaluate("(el) => Object.defineProperty(el, 'hass', { configurable: true, get() { return el._hass; }, set() {} })")
+    grid = card.locator(".grid").element_handle()
+    for width in (1000, 500, 768, 1400):
+        page.set_viewport_size({"width": width, "height": 1000})
+        _expect_rows(page, WIDTHS[width])
+    assert grid.evaluate("(g) => g.isConnected"), "the card rendered again"
+
+
+@pytest.mark.parametrize(("width", "per_row"), [(1400, 4), (1000, 4), (500, 1)])
+def test_overview_max_columns(page: Page, ha: HomeAssistant, width: int, per_row: int) -> None:
+    page.set_viewport_size({"width": width, "height": 1000})
+    ha.show(page, [{"type": "custom:lgal-doser-card", "max_columns": 4}])
+    _expect_rows(page, per_row)
+
+
+# -- 2. card editors -----------------------------------------------------------------------------
+
+# card -> (display option to switch off, what it hides in the card)
+EDITORS = {
+    "lgal-doser-card": ("show_amount", ".amount"),
+    "lgal-doser-pump-card": ("show_title", ".hdr .title"),
+    "lgal-doser-manual-card": ("show_title", ".hdr .title"),
+    "lgal-doser-schedule-card": ("show_title", ".hdr .title"),
+    "lgal-doser-boost-card": ("show_title", ".hdr .title"),
+    "lgal-doser-calibration-card": ("show_title", ".hdr .title"),
+    "lgal-doser-pump-settings-card": ("show_title", ".hdr .title"),
+    "lgal-doser-device-card": ("show_title", ".hdr .title"),
+    "lgal-doser-history-card": ("show_title", ".hdr .title"),
+}
+
+# the card's "Display" section as its getConfigForm() defines it, labels in the user's language
+DISPLAY_FORM = """(tag) => {
+  const form = customElements.get(tag).getConfigForm();
+  const display = form.schema.find((s) => s.name === "display");
+  return display.schema.map((s) => ({ name: s.name, label: form.computeLabel(s), boolean: !!(s.selector && s.selector.boolean) }));
+}"""
+
+
+@pytest.mark.parametrize("tag", EDITORS)
+def test_editor_display_switches(page: Page, ha: HomeAssistant, tag: str) -> None:
+    option, part = EDITORS[tag]
+    ha.show(page, [{"type": f"custom:{tag}"}], edit=True)
+    display = page.evaluate(DISPLAY_FORM, tag)
+    switches = [d for d in display if d["boolean"]]
+    assert option in [d["name"] for d in switches]
+
+    # open the card's editor: Home Assistant's dialog with the card's form and a live preview
+    page.locator("hui-card-edit-mode").first.click()
+    dialog = page.locator("hui-dialog-edit-card")
+    panel = dialog.locator("ha-expansion-panel").filter(has=page.locator("ha-selector-boolean")).first
+    panel.locator('[slot="header"]').click()
+    rendered = panel.locator("ha-switch")
+    expect(rendered).to_have_count(len(switches))
+    assert rendered.evaluate_all("(els) => els.map((e) => e.getAttribute('aria-label'))") == [d["label"] for d in switches]
+    assert rendered.evaluate_all("(els) => els.map((e) => e.checked)") == [True] * len(switches)  # all on by default
+    numbers = [d for d in display if not d["boolean"]]  # the overview's max_columns
+    expect(panel.locator("ha-selector-number")).to_have_count(len(numbers))
+
+    preview = dialog.locator(tag)
+    expect(preview.locator(part).first).to_be_visible()
+    label = next(d["label"] for d in switches if d["name"] == option)
+    panel.locator(f'ha-switch[aria-label="{label}"]').click()
+    expect(preview.locator(part)).to_have_count(0)
+
+    # saved: the card's config has the option off, the card on the dashboard leaves the part out
+    dialog.get_by_role("button", name=re.compile(r"^(Save|Speichern)$")).click()
+    expect(dialog.locator("ha-form")).to_have_count(0)
+    assert ha.saved_cards()[0][option] is False
+    card = page.locator(f"hui-section {tag}")
+    expect(card.locator("ha-card").first).to_be_visible()
+    expect(card.locator(part)).to_have_count(0)
+
+
+# -- 4. manual dosing without asking -------------------------------------------------------------
+
+
+def _dose_calls(page: Page) -> list[dict]:
+    """The lg_aquatic_life.dose calls the page sends over Home Assistant's websocket."""
+    calls: list[dict] = []
+
+    def frame(payload: str | bytes) -> None:
+        try:
+            msg = json.loads(payload)
+        except (TypeError, ValueError):
+            return
+        for m in msg if isinstance(msg, list) else [msg]:
+            if m.get("type") == "call_service" and m.get("domain") == "lg_aquatic_life" and m.get("service") == "dose":
+                calls.append(m.get("service_data") or {})
+
+    page.on("websocket", lambda ws: ws.on("framesent", frame))
+    return calls
+
+
+def _stop(ha: HomeAssistant, calls: list[dict]) -> None:
+    for device_id in {c["device_id"] for c in calls}:
+        ha.rest("POST", "/api/services/lg_aquatic_life/stop", {"device_id": device_id})
+
+
+def test_manual_asks_before_dosing(page: Page, ha: HomeAssistant) -> None:
+    calls = _dose_calls(page)
+    ha.show(page, [{"type": "custom:lgal-doser-manual-card"}])
+    card = page.locator("lgal-doser-manual-card")
+    card.locator('input[data-f="amount"]').fill("0.1")
+    card.locator('button[data-act="confirm"]').click()
+    dialog = card.locator("dialog#dlg")
+    expect(dialog).to_have_attribute("open", "")
+    expect(dialog.locator('button[data-act="go"]')).to_be_visible()
+    dialog.locator('button[data-act="cancel"]').click()
+    expect(dialog).not_to_have_attribute("open", "")
+    page.wait_for_timeout(500)
+    assert calls == []
+
+
+def test_manual_confirm_false_doses_right_away(page: Page, ha: HomeAssistant) -> None:
+    calls = _dose_calls(page)
+    ha.show(page, [{"type": "custom:lgal-doser-manual-card", "confirm": False}])
+    card = page.locator("lgal-doser-manual-card")
+    card.locator('input[data-f="amount"]').fill("0.1")
+    try:
+        card.locator('button[data-act="confirm"]').click()
+        expect(card.locator(".msg.ok")).to_be_visible()
+        expect(card.locator("dialog#dlg")).not_to_have_attribute("open", "")
+        assert len(calls) == 1
+        assert calls[0]["amount"] == 0.1
+        assert calls[0]["device_id"]
+    finally:
+        _stop(ha, calls)
+
+
+# -- 5. from the overview to a pump page and back ------------------------------------------------
+
+
+def test_overview_opens_the_pump_page_and_back(page: Page, ha: HomeAssistant) -> None:
+    page.goto(f"/{STRATEGY_DASHBOARD}/doser")
+    pump = page.locator('lgal-doser-card .pump[data-p="2"]')
+    name = pump.locator(".name").inner_text()
+    pump.click()
+    expect(page).to_have_url(re.compile(rf"/{STRATEGY_DASHBOARD}/pump-2$"))
+    expect(page.locator("lgal-doser-pump-card .pump .name")).to_have_text(name)  # the pump's own page
+    expect(page.locator("lgal-doser-manual-card ha-card")).to_be_visible()
+
+    page.locator("hui-root ha-icon-button-arrow-prev").click()
+    expect(page).to_have_url(re.compile(rf"/{STRATEGY_DASHBOARD}/doser$"))
+    expect(page.locator('lgal-doser-card .pump[data-p="2"]')).to_be_visible()
