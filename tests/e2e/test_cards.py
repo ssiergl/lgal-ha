@@ -231,3 +231,12 @@ def test_text_follows_the_users_text_size(page: Page, ha: HomeAssistant) -> None
     page.evaluate("() => document.documentElement.style.setProperty('--ha-font-size-scale', '1.5')")
     page.wait_for_timeout(200)
     assert size() >= before * 1.4
+
+
+def test_container_percent_stays_white(page: Page, ha: HomeAssistant) -> None:
+    """The percent sits on the fill or the empty part, so a theme's dark text on the primary colour must not reach it."""
+    ha.show(page, [{"type": "custom:lgal-doser-card"}])
+    pct = page.locator("lgal-doser-card .bottle:not(.empty):not(.untracked) .pct").first
+    expect(pct).to_be_visible()
+    page.evaluate("() => document.documentElement.style.setProperty('--text-primary-color', '#000')")
+    assert pct.evaluate("(el) => getComputedStyle(el).color") == "rgb(255, 255, 255)"

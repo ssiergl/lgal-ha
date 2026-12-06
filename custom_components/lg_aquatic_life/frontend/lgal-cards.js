@@ -37,7 +37,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.5.3";
+const VERSION = "0.5.4";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -1039,9 +1039,9 @@ LgalDoserCard.css = `
   .bottle { position: relative; width: 100%; height: 100%; border-radius: var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px) var(--ha-border-radius-xl, 14px) var(--ha-border-radius-xl, 14px); overflow: hidden; background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); }
   .bottle.empty { background: color-mix(in srgb, var(--error-color) 12%, transparent); }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: .85; transition: height .4s; }
-  .tick { position: absolute; left: 0; right: 0; height: 1px; background: color-mix(in srgb, var(--text-primary-color, #fff) 40%, transparent); }
+  .tick { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255,255,255,.4); }
   .pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: var(--ha-font-weight-bold, 700); font-size: var(--ha-font-size-m, 14px);
-    color: var(--text-primary-color, #fff); text-shadow: 0 0 4px rgba(0,0,0,.7); }
+    color: #fff; text-shadow: 0 0 4px rgba(0,0,0,.7); } /* on the fill or the empty part, not on the primary colour: white with a shadow reads on both */
   .empty .pct { color: var(--error-color); text-shadow: none; }
   .outline { position: absolute; inset: 0; border-radius: var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px) var(--ha-border-radius-xl, 14px) var(--ha-border-radius-xl, 14px); box-shadow: inset 0 0 0 2px var(--secondary-text-color); }
   .empty .outline { box-shadow: inset 0 0 0 2px var(--error-color); }
