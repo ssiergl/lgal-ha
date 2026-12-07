@@ -183,6 +183,41 @@ def test_manual_confirm_false_doses_right_away(page: Page, ha: HomeAssistant) ->
         _stop(ha, calls)
 
 
+def test_a_run_shows_as_an_icon_in_the_overview(page: Page, ha: HomeAssistant) -> None:
+    """The overview stays calm during a dose: a small icon by the name, no running block, no stop button;
+    the manual dosing card keeps its progress and stop button."""
+    calls = _dose_calls(page)
+    ha.show(page, [{"type": "custom:lgal-doser-card"}, {"type": "custom:lgal-doser-manual-card", "confirm": False}])
+    overview = page.locator("lgal-doser-card")
+    manual = page.locator("lgal-doser-manual-card")
+    manual.locator('input[data-f="amount"]').fill("3")
+    try:
+        manual.locator('button[data-act="confirm"]').click()
+        expect(overview.locator(".icons ha-icon.running")).to_have_count(1, timeout=10000)
+        expect(overview.locator('button[data-act="stop"]')).to_have_count(0)
+        expect(overview.locator(".run, .run-bar")).to_have_count(0)
+        expect(manual.locator('.status button[data-act="stop"]')).to_be_visible()
+    finally:
+        _stop(ha, calls)
+    expect(overview.locator(".icons ha-icon.running")).to_have_count(0, timeout=10000)
+
+
+def test_filling_has_no_stop_button(page: Page, ha: HomeAssistant) -> None:
+    """Filling and emptying run while held and stop when let go: no stop button for them."""
+    ha.show(page, [{"type": "custom:lgal-doser-usage-card"}])
+    card = page.locator("lgal-doser-usage-card")
+    hold = card.locator('button[data-hold="prime"]')
+    expect(hold).to_be_visible()
+    hold.hover()
+    page.mouse.down()
+    try:
+        expect(card.locator(".status")).to_be_visible(timeout=10000)
+        expect(card.locator('.status button[data-act="stop"]')).to_have_count(0)
+    finally:
+        page.mouse.up()
+    expect(card.locator(".status")).to_have_count(0, timeout=10000)
+
+
 # -- 5. from the overview to a pump page and back ------------------------------------------------
 
 

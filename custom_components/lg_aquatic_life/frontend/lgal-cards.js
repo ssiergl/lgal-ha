@@ -11,7 +11,7 @@
  *   navigation_path: pump-{pump}               dashboard ("pump-{pump}") or an absolute one
  *   title: Dosing                              ("/lgal-doser/pump-{pump}"); without it the pump's
  *   max_columns: 4                             activity opens in the more-info dialog. Pumps per
- *   show_controls / show_scale / show_amount / show_days_left / show_today / show_next: true
+ *   show_scale / show_amount / show_days_left / show_today / show_next: true
  *                                              row: as many as fit, at most max_columns.
  *
  *   One card per task, for one pump (device: the pump device, or the doser plus "pump: 2";
@@ -38,7 +38,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.6.5";
+const VERSION = "0.6.6";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -636,6 +636,8 @@ const BASE_CSS = `
   .btn.primary.destructive { background: var(--error-color); border-color: var(--error-color); color: var(--text-primary-color, #fff); }
   button.icon { background: none; border: none; color: inherit; cursor: pointer; padding: 4px; border-radius: 50%; display: inline-flex; }
   button.icon:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
+  button.icon.stop { color: var(--error-color); padding: 6px; margin: -6px 0; --mdc-icon-size: 24px; }
+  button.icon.stop:hover { background: color-mix(in srgb, var(--error-color) 12%, transparent); }
 `;
 
 // -- base class --------------------------------------------------------------------------------
@@ -855,6 +857,13 @@ class LgalBase extends HTMLElement {
   _missing() {
     return `<div class="none">${esc(this.t(pickDoser(this._hass, this._config.device) ? "choosePump" : "none"))}</div>`;
   }
+  /** Stop as an icon button, like Home Assistant's controls (media player, timer); the name as tooltip. */
+  _stopButton() {
+    const label = esc(this.t("stop"));
+    return `<button class="icon stop" data-act="stop" aria-label="${label}" title="${label}"><ha-icon icon="mdi:stop-circle-outline"></ha-icon></button>`;
+  }
+  /** A run in progress with its progress. A stop button only for runs that go on by themselves (a dose,
+   *  the calibration run); filling and emptying run while held and stop when let go. */
   _running(p) {
     const hass = this._hass;
     const e = p.ents;
@@ -863,10 +872,11 @@ class LgalBase extends HTMLElement {
     const target = num(attr(hass, e.activity, "target_ml"));
     const done = num(attr(hass, e.activity, "done_ml")) ?? 0;
     const progress = num(attr(hass, e.activity, "progress"));
+    const stop = activity === "dosing" || activity === "calibrating";
     const text = activity === "priming" ? this.t("runningPrime") : activity === "draining" ? this.t("runningDrain")
       : this.t(activity === "calibrating" ? "runningCal" : "runningDose", { done: fmt(done), target: fmt(target) });
     return `<div class="status">
-        <div class="row"><span>${esc(text)}</span><button class="btn danger" data-act="stop">${esc(this.t("stop"))}</button></div>
+        <div class="row"><span>${esc(text)}</span>${stop ? this._stopButton() : ""}</div>
         ${progress !== null ? `<div class="bar"><i style="width:${progress}%"></i></div>` : ""}
       </div>`;
   }
@@ -893,7 +903,7 @@ function pumpProblems(hass, p, tr) {
 class LgalDoserCard extends LgalBase {
   static controls = false;
   static display = [{ name: "max_columns", selector: { number: { min: 1, max: 5, mode: "box" } } }, "show_alerts", "show_icons",
-    "show_mode", "show_controls", "show_scale", "show_amount", "show_days_left", "show_today", "show_next"];
+    "show_mode", "show_scale", "show_amount", "show_days_left", "show_today", "show_next"];
 
   getCardSize() { return 5; }
   static getConfigForm() {
@@ -1012,10 +1022,13 @@ class LgalDoserCard extends LgalBase {
     }
     const shown = pct === null ? null : Math.round(pct);
     const todayPct = planned > 0 ? Math.min(100, (100 * dosed) / planned) : dosed > 0 ? 100 : 0;
-    const progress = num(attr(hass, e.activity, "progress"));
     const target = num(attr(hass, e.activity, "target_ml"));
     const done = num(attr(hass, e.activity, "done_ml"));
+    // a run shows only as a small icon by the name: the card stays calm, the container and today's
+    // bar follow the dose; stopping is on the pump's page (manual dosing, consumption, calibration)
+    const runTip = activity === "idle" ? "" : `${this.t(activity)}${target ? ` ${fmt(done ?? 0)} / ${fmt(target)} ml` : ""}`;
     const icons = !on("show_icons") ? "" : [
+      activity !== "idle" ? `<ha-icon class="running" icon="mdi:pump" title="${esc(runTip)}"></ha-icon>` : "",
       boost ? `<ha-icon class="boost" icon="mdi:rocket-launch" title="${esc(this.t("boostOn"))}"></ha-icon>` : "",
       probs.errors.length ? `<ha-icon class="err" icon="mdi:alert-circle" title="${esc(probs.errors.join("\n"))}"></ha-icon>` : "",
       probs.warns.length ? `<ha-icon class="warn" icon="mdi:alert" title="${esc(probs.warns.join("\n"))}"></ha-icon>` : "",
@@ -1053,10 +1066,6 @@ class LgalDoserCard extends LgalBase {
         ${on("show_next") ? `<div class="sub ${nextBoost ? "boosted" : ""}">${nextIso
           ? esc(this.t("next", { when: `${fmtTime(nextIso)}${nextMl !== null ? ` · ${fmt(nextMl)} ml` : ""}` }))
           : esc(this.t("noNext"))}</div>` : ""}
-        ${activity !== "idle" ? `<div class="run">
-            <span>${esc(this.t(activity))}${target ? ` ${fmt(done)} / ${fmt(target)} ml` : ""}</span>
-            ${on("show_controls") && this._control(p) ? `<button class="btn danger" data-act="stop" data-p="${p.n}">${esc(this.t("stop"))}</button>` : ""}
-          </div>${progress !== null ? `<div class="bar run-bar"><i style="width:${progress}%"></i></div>` : ""}` : ""}
       </div>`;
   }
 
@@ -1073,9 +1082,6 @@ class LgalDoserCard extends LgalBase {
       } else {
         this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: p.ents.activity } }));
       }
-    } else if (act === "stop") {
-      const p = d.pumps.get(Number(el.dataset.p));
-      if (p) call(hass, "stop", { device_id: p.device_id }).catch((err) => this._note(errText(err), true));
     }
   }
 }
@@ -1092,7 +1098,7 @@ LgalDoserCard.css = `
   .name-row { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; }
   .name { font-weight: var(--ha-font-weight-bold, 600); font-size: calc(15px * var(--ha-font-size-scale, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
   .icons { display: inline-flex; gap: 2px; --mdc-icon-size: 16px; flex: none; }
-  .icons .err { color: var(--error-color); } .icons .warn { color: var(--warning-color); } .icons .boost { color: var(--primary-color); }
+  .icons .err { color: var(--error-color); } .icons .warn { color: var(--warning-color); } .icons .boost, .icons .running { color: var(--primary-color); }
   .chip-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
   .mode-chip { font-size: calc(11px * var(--ha-font-size-scale, 1)); border: 1px solid var(--divider-color, rgba(127,127,127,.5)); border-radius: var(--ha-border-radius-pill, 10px); padding: 0 7px; color: var(--secondary-text-color); }
   .mode-chip.bad { border-color: var(--error-color); color: var(--error-color); }
@@ -1117,10 +1123,6 @@ LgalDoserCard.css = `
   .today { width: 100%; max-width: 150px; margin-top: 4px; }
   .sub { font-size: calc(11px * var(--ha-font-size-scale, 1)); color: var(--secondary-text-color); text-align: center; margin-top: 2px; }
   .sub.boosted { color: var(--primary-color); }
-  .run { font-size: var(--ha-font-size-s, 12px); color: var(--primary-color); display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-  .run .btn { padding: 1px 10px; font-size: var(--ha-font-size-s, 12px); }
-  .run-bar { width: 100%; max-width: 150px; }
-  .run-bar > i { background: var(--primary-color); }
 `;
 
 // -- pump overview card ------------------------------------------------------------------------
@@ -1397,8 +1399,8 @@ class LgalDoserManualCard extends LgalBase {
       empty = `<div class="alert ${pause ? "err" : "warn"}">${esc(pause ? this.t("emptyPaused") : this.t("container_empty"))}${ct.since > 0 ? `<br>${esc(sinceText(hass, ct))}` : ""}</div>`;
     }
     return `
-      ${this._running(p)}
-      ${queued ? `<div class="row"><span class="hint">${esc(this.t("queued"))}</span>${activity === "idle" ? `<button class="btn danger" data-act="stop">${esc(this.t("stop"))}</button>` : ""}</div>` : ""}
+      ${activity === "dosing" ? this._running(p) : ""}
+      ${queued ? `<div class="row"><span class="hint">${esc(this.t("queued"))}</span>${activity === "idle" ? this._stopButton() : ""}</div>` : ""}
       ${mode === "disabled" ? `<div class="alert warn">${esc(this.t("pumpOff"))}</div>` : ""}
       ${empty}
       <div class="row"><span>${esc(this.t("amount"))}</span>

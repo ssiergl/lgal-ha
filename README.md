@@ -204,7 +204,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.6.5
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.6.6
       type: module
 ```
 
@@ -256,7 +256,7 @@ type: custom:lgal-doser-card
 # title: Dosing                       # optional; no title by default
 # navigation_path: pump-{pump}        # a view of this dashboard ({pump} = pump number) or an absolute path
 # max_columns: 4                      # at most this many pumps per row
-# show_alerts / show_icons / show_mode / show_controls / show_scale / show_amount /
+# show_alerts / show_icons / show_mode / show_scale / show_amount /
 # show_days_left / show_today / show_next: true
 ```
 
