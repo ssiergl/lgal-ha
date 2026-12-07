@@ -220,7 +220,48 @@ def test_history_as_lines(page: Page, ha: HomeAssistant) -> None:
     ha.show(page, [{"type": "custom:lgal-doser-history-card", "chart": "lines"}])
     card = page.locator("lgal-doser-history-card")
     expect(card.locator("svg polyline").first).to_be_attached()
-    assert card.locator("svg rect").count() == 0
+    assert card.locator("svg rect:not(.band)").count() == 0
+
+
+def test_history_day_tooltip(page: Page, ha: HomeAssistant) -> None:
+    """Like Home Assistant's charts: a day shows every pump's amount in one tooltip, anywhere in its column."""
+    ha.show(page, [{"type": "custom:lgal-doser-history-card", "days": 7}])
+    card = page.locator("lgal-doser-history-card")
+    svg = card.locator(".chart svg")
+    expect(svg).to_be_visible()
+    tip = card.locator(".tip")
+    expect(tip).to_be_hidden()
+    page.wait_for_load_state("networkidle")  # the card draws again once its history has loaded
+    box = svg.bounding_box()
+    page.mouse.move(box["x"] + box["width"] - 14, box["y"] + 20)  # top of the last column, far above its bars
+    page.mouse.move(box["x"] + box["width"] - 10, box["y"] + 20)
+    expect(tip).to_be_visible()
+    expect(tip.locator(".d")).to_contain_text(re.compile(r"bisher|so far"))
+    rows = tip.locator(".r")
+    assert rows.count() == card.locator(".legend button").count() >= 1
+    expect(rows.first).to_contain_text("ml")
+    expect(card.locator("svg .band")).to_have_attribute("visibility", "visible")
+    tip_box, chart_box = tip.bounding_box(), card.locator(".chart").bounding_box()
+    assert tip_box["x"] >= chart_box["x"] - 1, (tip_box, chart_box)  # moved to the left of the last column
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] + 200)
+    expect(tip).to_be_hidden()
+
+
+def test_history_legend_hides_a_pump(page: Page, ha: HomeAssistant) -> None:
+    """The legend names the pumps without range totals; a tap hides or shows one, as in Home Assistant."""
+    ha.show(page, [{"type": "custom:lgal-doser-history-card", "days": 7}])
+    card = page.locator("lgal-doser-history-card")
+    expect(card.locator(".chart svg")).to_be_visible()
+    first = card.locator(".legend button").first
+    expect(first).not_to_contain_text("ml")
+    bars = lambda: card.locator("svg rect:not(.band)").count()  # noqa: E731
+    before = bars()
+    first.click()
+    expect(card.locator(".legend button").first).to_have_class(re.compile(r"\boff\b"))
+    assert bars() == before - 7, (before, bars())
+    card.locator(".legend button").first.click()
+    expect(card.locator(".legend button").first).to_have_attribute("aria-pressed", "true")
+    assert bars() == before
 
 
 def test_text_follows_the_users_text_size(page: Page, ha: HomeAssistant) -> None:

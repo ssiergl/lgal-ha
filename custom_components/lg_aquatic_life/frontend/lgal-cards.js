@@ -38,7 +38,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.6.3";
+const VERSION = "0.6.4";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -165,7 +165,7 @@ const TEXTS = {
     firmware: "Firmware", installed: "Installed {v}", latest: "available {v}", upToDate: "up to date", details: "Details…",
     restart: "Restart…", restartConfirm: "Restart the doser now? Running doses stop.", on: "On",
     // history
-    history: "History", noData: "No data yet.", todayShort: "today",
+    history: "History", noData: "No data yet.", todayShort: "today", soFar: "so far", showHidePump: "Show or hide {name}",
     infoTitle: "Overview", grpDosing: "Dosing", grpContainer: "Container", grpPump: "Pump", lessDay: "< 1 day", day1: "1 day", daysN: "{n} days", limitOff: "off",
     readOnly: "Read only: Home Assistant may not control this doser. Allow it under Settings → Devices & services → LG Aquatic Life → Configure.",
     // card editor
@@ -290,7 +290,7 @@ const TEXTS = {
     lockHint_ask: "Diese Karten fragen, ob gewartet oder trotzdem dosiert wird. Die Dosis einer Automation wird abgelehnt, wenn sie „Während einer Sperrzeit“ nicht setzt.",
     firmware: "Firmware", installed: "Installiert {v}", latest: "verfügbar {v}", upToDate: "aktuell", details: "Details…",
     restart: "Neu starten…", restartConfirm: "Den Doser jetzt neu starten? Laufende Dosierungen stoppen.", on: "An",
-    history: "Historie", noData: "Noch keine Daten.", todayShort: "heute",
+    history: "Historie", noData: "Noch keine Daten.", todayShort: "heute", soFar: "bisher", showHidePump: "{name} ein- oder ausblenden",
     infoTitle: "Übersicht", grpDosing: "Dosierung", grpContainer: "Behälter", grpPump: "Pumpe", lessDay: "< 1 Tag", day1: "1 Tag", daysN: "{n} Tage", limitOff: "aus",
     readOnly: "Nur lesen: Home Assistant darf diesen Doser nicht steuern. Erlauben unter Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren.",
     cfg_device: "Pumpe (oder der Doser plus Pumpennummer)", cfg_pump: "Pumpennummer (beim Doser)", cfg_title: "Titel",
@@ -2574,7 +2574,7 @@ LgalDoserDeviceCard.css = `
 // -- history card ------------------------------------------------------------------------------
 
 class LgalDoserHistoryCard extends HTMLElement {
-  constructor() { super(); this.attachShadow({ mode: "open" }); this._data = null; this._loading = false; this._at = 0; this._w = 0; }
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._data = null; this._loading = false; this._at = 0; this._w = 0; this._hidden = new Set(); }
   // the chart is drawn at the card's own width in CSS pixels: text and height stay the same on any screen
   connectedCallback() {
     if (!this._ro && window.ResizeObserver) {
@@ -2585,7 +2585,10 @@ class LgalDoserHistoryCard extends HTMLElement {
     }
     if (this._ro) this._ro.observe(this);
   }
-  disconnectedCallback() { if (this._ro) this._ro.disconnect(); }
+  disconnectedCallback() {
+    if (this._ro) this._ro.disconnect();
+    if (this._outside) { document.removeEventListener("pointerdown", this._outside, true); this._outside = null; }
+  }
   _chartWidth() { return Math.max(0, Math.round(this.clientWidth - 32)); } // ha-card padding 16 px each side
   setConfig(config) { this._config = { days: 14, ...config }; this._days = Number(this._config.days) || 14; this._data = null; if (this._hass) this._load(); }
   set hass(hass) {
@@ -2636,44 +2639,61 @@ class LgalDoserHistoryCard extends HTMLElement {
     if (onlyPump) pumps = pumps.filter((n) => n === onlyPump);
     if (Array.isArray(this._config.pumps) && this._config.pumps.length) pumps = pumps.filter((n) => this._config.pumps.map(Number).includes(n));
     const days = data ? data.days || [] : [];
+    // like Home Assistant's charts: the legend shows and hides a pump (the scale follows), and a day
+    // shows its amounts in a tooltip on hover or tap anywhere in its column
+    const shown = pumps.filter((n) => !this._hidden.has(n));
     if (!this._w) this._w = this._chartWidth();
     const W = Math.max(240, this._w || 600), H = 150, L = 32, B = 20, T = 8;
     const totals = days.map((day) => pumps.reduce((a, n) => a + (day.ml[n - 1] || 0), 0));
-    const max = Math.max(1, ...days.map((day) => Math.max(0, ...pumps.map((n) => day.ml[n - 1] || 0))));
+    const max = Math.max(1, ...days.map((day) => Math.max(0, ...shown.map((n) => day.ml[n - 1] || 0))));
     const step = Math.pow(10, Math.floor(Math.log10(max)));
     const top = Math.ceil(max / step) * step;
     const gw = (W - L) / Math.max(1, days.length);
-    const bw = Math.max(2, (gw * 0.8) / Math.max(1, pumps.length));
+    const bw = Math.max(2, (gw * 0.8) / Math.max(1, shown.length));
     const y = (v) => T + (H - T - B) * (1 - v / top);
     const todayIso = localDate();
     const nameOf = (n) => (data && data.names && data.names[String(n)]) || tr("pump", { n });
-    const tip = (day, n) => `${esc(day.date)} · ${esc(nameOf(n))}: ${fmt(day.ml[n - 1] || 0)} ml, ${day.doses[n - 1]} ×${day.skipped[n - 1] ? `, ${day.skipped[n - 1]} ⨯` : ""}`;
     const cx = (i) => L + i * gw + gw / 2;
-    // lines: one per pump through the days (a dot each day, for the tooltip); bars: a group of bars per day
-    const lines = () => pumps.map((n) => {
+    const lines = () => shown.map((n) => {
       const pts = days.map((day, i) => `${cx(i).toFixed(1)},${y(day.ml[n - 1] || 0).toFixed(1)}`);
       return `<polyline points="${pts.join(" ")}" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke:${seriesColor(n)}"/>`
-        + days.map((day, i) => `<circle cx="${cx(i).toFixed(1)}" cy="${y(day.ml[n - 1] || 0).toFixed(1)}" r="${days.length > 31 ? 1.5 : 2.5}" style="fill:${seriesColor(n)}"><title>${tip(day, n)}</title></circle>`).join("");
+        + days.map((day, i) => `<circle cx="${cx(i).toFixed(1)}" cy="${y(day.ml[n - 1] || 0).toFixed(1)}" r="${days.length > 31 ? 1.5 : 2.5}" style="fill:${seriesColor(n)}"/>`).join("");
     }).join("");
-    const bars = this._config.chart === "lines" ? lines() : days.map((day, i) => pumps.map((n, k) => {
+    const bars = this._config.chart === "lines" ? lines() : days.map((day, i) => shown.map((n, k) => {
       const v = day.ml[n - 1] || 0;
       const x = L + i * gw + gw * 0.1 + k * bw;
-      return `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${(H - B - y(v)).toFixed(1)}" rx="1.5" style="fill:${seriesColor(n)}">
-        <title>${tip(day, n)}</title></rect>`;
+      return `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${(H - B - y(v)).toFixed(1)}" rx="1.5" style="fill:${seriesColor(n)}"/>`;
     }).join("")).join("");
     const labelEvery = Math.ceil(days.length / Math.max(2, Math.floor((W - L) / 56))); // a date needs about 56 px
-    const labels = days.map((day, i) => (i % labelEvery === 0 || i === days.length - 1)
+    const labels = days.map((day, i) => ((i % labelEvery === 0 && days.length - 1 - i >= labelEvery) || i === days.length - 1) // the last day always, without a neighbour too close
       ? `<text x="${(L + i * gw + gw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${day.date === todayIso ? esc(tr("todayShort")) : esc(new Date(`${day.date}T12:00:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "numeric" }))}</text>` : "").join("");
     const showTitle = this._config.show_title !== false;
     const showRange = this._config.show_range !== false;
     const grid = [0, 0.5, 1].map((f) => `<line x1="${L}" x2="${W}" y1="${y(top * f)}" y2="${y(top * f)}"/><text x="${L - 4}" y="${y(top * f) + 4}" text-anchor="end">${fmt(top * f, 1)}</text>`).join("");
+    const band = `<rect class="band" x="0" y="${T}" width="${gw.toFixed(1)}" height="${(H - B - T).toFixed(1)}" rx="4" visibility="hidden"/>`;
     this.shadowRoot.innerHTML = `
       <style>${BASE_CSS}
+        .chart { position: relative; touch-action: pan-y; }
         svg { width: 100%; height: auto; display: block; }
         svg text { font-size: var(--ha-font-size-xs, 10px); fill: var(--secondary-text-color); }
         svg line { stroke: var(--divider-color, rgba(127,127,127,.3)); }
-        .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .85em; margin-top: 8px; }
-        .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+        svg .band { fill: var(--primary-text-color); fill-opacity: .08; }
+        .tip { position: absolute; top: 0; z-index: 1; pointer-events: none; min-width: 9em; padding: 8px 10px; font-size: .85em;
+          background: var(--card-background-color, #fff); color: var(--primary-text-color);
+          border: 1px solid var(--divider-color, rgba(127,127,127,.3)); border-radius: var(--ha-border-radius-md, 8px);
+          box-shadow: var(--ha-card-box-shadow, 0 2px 8px rgba(0,0,0,.25)); }
+        .tip[hidden] { display: none; }
+        .tip .d { font-weight: var(--ha-font-weight-medium, 500); margin-bottom: 4px; white-space: nowrap; }
+        .tip .r { display: flex; align-items: center; gap: 6px; white-space: nowrap; line-height: 1.6; }
+        .tip .r b { font-weight: var(--ha-font-weight-medium, 500); margin-left: auto; padding-left: 12px; }
+        .tip .r small { color: var(--secondary-text-color); min-width: 2.6em; text-align: right; }
+        .tip i, .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+        .legend { display: flex; flex-wrap: wrap; gap: 2px 4px; font-size: .85em; margin: 6px 0 -4px -6px; }
+        .legend button { font: inherit; color: var(--primary-text-color); background: none; border: none; cursor: pointer;
+          display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: var(--ha-border-radius-sm, 4px); }
+        .legend button:hover { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
+        .legend button.off { color: var(--secondary-text-color); text-decoration: line-through; }
+        .legend button.off i { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--secondary-text-color); }
         .hdr .chips { margin-left: auto; }
       </style>
       <ha-card>
@@ -2681,10 +2701,52 @@ class LgalDoserHistoryCard extends HTMLElement {
           ${showRange ? `<div class="chips">${[7, 14, 30, 60, 90].map((n) => `<button class="chip ${n === this._days ? "on" : ""}" data-days="${n}">${n}</button>`).join("")}</div>` : ""}</div>` : ""}
         ${this._err ? `<div class="msg err">${esc(this._err)}</div>` : ""}
         ${!data ? `<div class="muted">…</div>` : !days.length || !totals.some((x) => x > 0) ? `<div class="muted">${esc(tr("noData"))}</div>` : `
-          <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(tr("history"))}">${grid}${bars}${labels}</svg>`}
-        ${this._config.show_legend === false ? "" : `<div class="legend">${pumps.map((n) => `<span><i style="background:${seriesColor(n)}"></i>${esc(nameOf(n))}: ${fmt(days.reduce((a, day) => a + (day.ml[n - 1] || 0), 0), 1)} ml</span>`).join("")}</div>`}
+          <div class="chart"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(tr("history"))}">${grid}${band}${bars}${labels}</svg><div class="tip" hidden></div></div>`}
+        ${this._config.show_legend === false || !data ? "" : `<div class="legend">${pumps.map((n) => `<button data-pump="${n}" class="${this._hidden.has(n) ? "off" : ""}" aria-pressed="${!this._hidden.has(n)}" title="${esc(tr("showHidePump", { name: nameOf(n) }))}"><i style="background:${seriesColor(n)}"></i>${esc(nameOf(n))}</button>`).join("")}</div>`}
       </ha-card>`;
     this.shadowRoot.querySelectorAll("[data-days]").forEach((el) => el.addEventListener("click", () => { this._days = Number(el.dataset.days); this._load(); }));
+    this.shadowRoot.querySelectorAll("[data-pump]").forEach((el) => el.addEventListener("click", () => {
+      const n = Number(el.dataset.pump);
+      if (this._hidden.has(n)) this._hidden.delete(n); else this._hidden.add(n);
+      this._render();
+    }));
+    const svg = this.shadowRoot.querySelector(".chart svg");
+    if (!svg) return;
+    const tipEl = this.shadowRoot.querySelector(".tip");
+    const bandEl = svg.querySelector(".band");
+    let current = -1;
+    const hide = () => { current = -1; tipEl.hidden = true; bandEl.setAttribute("visibility", "hidden"); };
+    const show = (i) => {
+      if (i === current) return;
+      current = i;
+      const day = days[i];
+      const date = new Date(`${day.date}T12:00:00`).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "numeric" });
+      const rows = shown.map((n) => `<div class="r"><i style="background:${seriesColor(n)}"></i>${esc(nameOf(n))}
+        <b>${fmt(day.ml[n - 1] || 0, 1, 1)} ml</b><small>${day.doses[n - 1] || 0} ×</small></div>`).join("");
+      tipEl.innerHTML = `<div class="d">${esc(date)}${day.date === todayIso ? ` · ${esc(tr("soFar"))}` : ""}</div>${rows}`;
+      bandEl.setAttribute("x", (L + i * gw).toFixed(1));
+      bandEl.setAttribute("visibility", "visible");
+      tipEl.hidden = false;
+      // beside the column, on the side with more room
+      const box = svg.getBoundingClientRect(), k = box.width / W;
+      const colL = (L + i * gw) * k, colR = (L + (i + 1) * gw) * k, tw = tipEl.offsetWidth;
+      const left = colR + 8 + tw <= box.width ? colR + 8 : Math.max(0, colL - 8 - tw);
+      tipEl.style.left = `${left}px`;
+    };
+    const dayAt = (ev) => {
+      const box = svg.getBoundingClientRect();
+      const x = ((ev.clientX - box.left) / box.width) * W;
+      const i = Math.floor((x - L) / gw);
+      return i >= 0 && i < days.length ? i : -1;
+    };
+    const onPoint = (ev) => { const i = dayAt(ev); if (i < 0) hide(); else show(i); };
+    svg.addEventListener("pointermove", onPoint);
+    svg.addEventListener("pointerdown", onPoint);
+    svg.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") hide(); });
+    // touch: the tooltip stays until a tap outside the chart
+    if (this._outside) document.removeEventListener("pointerdown", this._outside, true);
+    this._outside = (ev) => { if (!ev.composedPath().includes(svg)) hide(); };
+    document.addEventListener("pointerdown", this._outside, true);
   }
 }
 

@@ -119,7 +119,7 @@ eigene Unterseite je Pumpe:
 | `custom:lgal-doser-calibration-card` | Kalibrier-Assistent Schritt für Schritt |
 | `custom:lgal-doser-pump-settings-card` | Name, Betriebsart, Geschwindigkeit, Tageslimit, „Bei leerem Behälter“, Schwellen, Erinnerung, Erweitert; Behälter und Pumpenschlauch stehen in der Übersicht und im Verbrauch |
 | `custom:lgal-doser-device-card` | (Doser) Neustart, Nachtmodus der Status-LED, Sperrzeiten (ablehnen / warten / nachfragen), Firmware |
-| `custom:lgal-doser-history-card` | dosierte ml je Tag und Pumpe als Balken oder Linien (`chart: lines`), 7/14/30/60/90 Tage |
+| `custom:lgal-doser-history-card` | dosierte ml je Tag und Pumpe als Balken oder Linien (`chart: lines`), 7/14/30/60/90 Tage; ein Tag zeigt beim Überfahren oder Antippen die Mengen aller Pumpen, ein Name in der Legende blendet die Pumpe aus und ein |
 
 **Was eine Karte zeigt:** Im Editor jeder Karte gibt es den Bereich **Anzeige** mit einem Schalter für
 jeden Teil, der wegfallen darf, alle standardmäßig an (`show_…: false` in YAML): z. B. Titel, Alarme,

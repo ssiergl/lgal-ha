@@ -47,8 +47,8 @@ def test_cards_read_only(page: Page, read_only: HomeAssistant) -> None:
 
     # the history card reads the device's history
     history = page.locator("lgal-doser-history-card")
-    expect(history.locator("svg rect").first).to_be_attached()
-    expect(history.locator(".legend span")).to_have_count(5)
+    expect(history.locator("svg rect:not(.band)").first).to_be_attached()
+    expect(history.locator(".legend button")).to_have_count(5)
 
     # every card that controls the doser only explains why it cannot
     for tag in CONTROL_CARDS:

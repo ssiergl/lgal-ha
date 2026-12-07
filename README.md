@@ -204,7 +204,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.6.3
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.6.4
       type: module
 ```
 
@@ -318,7 +318,9 @@ type: custom:lgal-doser-device-card
 
 ### History — `custom:lgal-doser-history-card`
 
-Dosed ml per day and pump as bars or lines (7/14/30/60/90 days to choose), with the totals per pump.
+Dosed ml per day and pump as bars or lines (7/14/30/60/90 days to choose). As in Home Assistant's
+charts, hovering over or tapping a day shows every pump's amount and doses that day, and a tap on a
+name in the legend hides or shows that pump (the scale follows).
 The chart is drawn at the card's width: text and height stay the same on a phone and a wide screen.
 
 ```yaml
