@@ -38,7 +38,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.6.4";
+const VERSION = "0.6.5";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -2722,7 +2722,7 @@ class LgalDoserHistoryCard extends HTMLElement {
       const day = days[i];
       const date = new Date(`${day.date}T12:00:00`).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "numeric" });
       const rows = shown.map((n) => `<div class="r"><i style="background:${seriesColor(n)}"></i>${esc(nameOf(n))}
-        <b>${fmt(day.ml[n - 1] || 0, 1, 1)} ml</b><small>${day.doses[n - 1] || 0} ×</small></div>`).join("");
+        <b>${fmt(day.ml[n - 1] || 0, 2, 2)} ml</b><small>${day.doses[n - 1] || 0} ×</small></div>`).join("");
       tipEl.innerHTML = `<div class="d">${esc(date)}${day.date === todayIso ? ` · ${esc(tr("soFar"))}` : ""}</div>${rows}`;
       bandEl.setAttribute("x", (L + i * gw).toFixed(1));
       bandEl.setAttribute("visibility", "visible");
