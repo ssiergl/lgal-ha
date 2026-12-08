@@ -27,6 +27,7 @@ jobs:
         with:
           repository: ssiergl/lgal-doser
           path: lgal_doser
+          submodules: true  # the mock reads lgal-core (settings.h)
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
@@ -51,6 +52,7 @@ jobs:
         with:
           repository: ssiergl/lgal-doser
           path: lgal_doser
+          submodules: true  # the mock reads lgal-core (settings.h)
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
