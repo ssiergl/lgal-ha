@@ -3,3 +3,29 @@
 pytest-homeassistant-custom-component==0.13.375
 home-assistant-frontend==20260930.5
 pytest-playwright==0.10.0
+
+# installed by Home Assistant itself on the first start of the test bench (onboarding's integrations,
+# assist); pinned so the bench works where that install does not happen (GitHub Actions)
+PyMetno==0.13.0
+PyOTP==2.10.0
+PyQRCode==1.2.1
+PyTurboJPEG==1.8.3
+async-timeout==4.0.3
+cffi==2.0.0
+charset-normalizer==3.4.3
+click==8.1.8
+gTTS==2.5.4
+gazetteer-matcher==1.1.0
+ha-ffmpeg==3.2.2
+hassil==3.12.1
+home-assistant-intents==2026.10.6
+infrared-protocols==10.1.0
+mutagen==1.48.1
+pycares==5.0.1
+pycountry==24.6.1
+pymicro_vad==1.0.1
+pyspeex_noise==1.0.2
+radios==1.0.0
+rf-protocols==4.3.0
+unicode-rbnf==2.5.2
+xmltodict==1.1.0
