@@ -218,6 +218,39 @@ def test_filling_has_no_stop_button(page: Page, ha: HomeAssistant) -> None:
     expect(card.locator(".status")).to_have_count(0, timeout=10000)
 
 
+def test_a_run_shows_only_in_the_card_that_runs_it(page: Page, ha: HomeAssistant) -> None:
+    """A dose by hand shows in the manual dosing card only; filling held in the calibration card shows
+    there only. The other cards just keep their buttons disabled."""
+    calls = _dose_calls(page)
+    ha.show(page, [{"type": "custom:lgal-doser-manual-card", "confirm": False}, {"type": "custom:lgal-doser-usage-card"},
+                   {"type": "custom:lgal-doser-calibration-card"}])
+    manual = page.locator("lgal-doser-manual-card")
+    usage = page.locator("lgal-doser-usage-card")
+    calib = page.locator("lgal-doser-calibration-card")
+    manual.locator('input[data-f="amount"]').fill("3")
+    try:
+        manual.locator('button[data-act="confirm"]').click()
+        expect(manual.locator(".status")).to_be_visible(timeout=10000)
+        expect(usage.locator(".status")).to_have_count(0)
+        expect(calib.locator(".status")).to_have_count(0)
+        expect(usage.locator('button[data-hold="prime"]')).to_be_disabled()
+    finally:
+        _stop(ha, calls)
+    expect(manual.locator(".status")).to_have_count(0, timeout=10000)
+
+    hold = calib.locator('button[data-hold="prime"]')
+    expect(hold).to_be_enabled()
+    hold.hover()
+    page.mouse.down()
+    try:
+        expect(calib.locator(".status")).to_be_visible(timeout=10000)
+        expect(usage.locator(".status")).to_have_count(0)
+        expect(manual.locator(".status")).to_have_count(0)
+    finally:
+        page.mouse.up()
+    expect(calib.locator(".status")).to_have_count(0, timeout=10000)
+
+
 # -- 5. from the overview to a pump page and back ------------------------------------------------
 
 

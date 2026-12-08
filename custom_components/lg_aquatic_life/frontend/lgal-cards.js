@@ -38,11 +38,13 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.6.7";
+const VERSION = "0.6.8";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const MIN_DOSE = 0.02;
+// runs the device starts by itself: shown in the overview, not in the cards that start runs by hand
+const AUTO_TRIGGERS = ["schedule", "boost"];
 const MAX_TIMES = 24;
 const MAX_SPREAD = 96;
 const FIELDS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
@@ -862,6 +864,11 @@ class LgalBase extends HTMLElement {
     const label = esc(this.t("stop"));
     return `<button class="icon stop" data-act="stop" aria-label="${label}" title="${label}"><ha-icon icon="mdi:stop-circle-outline"></ha-icon></button>`;
   }
+  /** Filling or emptying held in this card right now (they run only while held, so only the card holding shows them). */
+  _ownHold(activity) {
+    const run = this._priming;
+    return !!run && activity === (run.kind === "drain" ? "draining" : "priming");
+  }
   /** A run in progress with its progress. A stop button only for runs that go on by themselves (a dose,
    *  the calibration run); filling and emptying run while held and stop when let go. */
   _running(p) {
@@ -1401,8 +1408,11 @@ class LgalDoserManualCard extends LgalBase {
       const pause = ct.paused || ct.onEmpty === "pause";
       empty = `<div class="alert ${pause ? "err" : "warn"}">${esc(pause ? this.t("emptyPaused") : this.t("container_empty"))}${ct.since > 0 ? `<br>${esc(sinceText(hass, ct))}` : ""}</div>`;
     }
+    // a dose by hand (this or another card, the device's web UI, an automation) with progress and stop;
+    // a dose by schedule or boost shows in the overview, "Dose" just waits for it
+    const byHand = activity === "dosing" && !AUTO_TRIGGERS.includes(attr(hass, e.activity, "trigger"));
     return `
-      ${activity === "dosing" ? this._running(p) : ""}
+      ${byHand ? this._running(p) : ""}
       ${queued ? `<div class="row"><span class="hint">${esc(this.t("queued"))}</span>${activity === "idle" ? this._stopButton() : ""}</div>` : ""}
       ${mode === "disabled" ? `<div class="alert warn">${esc(this.t("pumpOff"))}</div>` : ""}
       ${empty}
@@ -1555,9 +1565,9 @@ class LgalDoserUsageCard extends LgalBase {
         wear !== null ? `<div class="bar tube"><i style="width:${Math.min(100, Math.max(0, wear))}%;${wear >= 100 ? "background:var(--error-color)" : wear >= 80 ? "background:var(--warning-color)" : ""}"></i></div>` : "") : "",
     ].join("");
     // fill / empty: not while the pump is off or busy with something else
-    const holdOff = (kind) => mode === "disabled" || (activity !== "idle" && activity !== kind);
+    const holdOff = (kind) => mode === "disabled" || (activity !== "idle" && !(this._ownHold(activity) && activity === kind));
     const holds = [on("show_prime") ? this._holdButton(holdOff("priming"), "prime") : "", on("show_drain") ? this._holdButton(holdOff("draining"), "drain") : ""].filter(Boolean);
-    const running = activity === "priming" || activity === "draining" ? this._running(p) : "";
+    const running = this._ownHold(activity) ? this._running(p) : "";
     const reset = on("show_tube") && e.tube_replaced ? `<button class="btn wide" data-act="tube" ${this._busy ? "disabled" : ""}>${esc(this.t("tubeReset"))}</button>` : "";
     return `
       ${rows ? `<div class="list">${rows}</div>` : ""}
@@ -2271,10 +2281,10 @@ class LgalDoserCalibrationCard extends LgalBase {
           <button class="btn primary" data-act="apply" ${this._busy ? "disabled" : ""}>${esc(this.t("calApply"))}</button></div>`;
     }
     const off = mode === "disabled";
-    const busy = activity !== "idle" && activity !== "priming";
+    const busy = activity !== "idle" && !this._ownHold(activity);
     return `${status}
       ${off ? `<div class="alert warn">${esc(this.t("pumpOff"))}</div>` : ""}
-      ${activity !== "idle" ? this._running(p) : ""}
+      ${this._ownHold(activity) ? this._running(p) : ""}
       <div class="step"><span class="num-badge">1</span><span class="grow">${esc(this.t("calStep1"))}</span>${this._holdButton(off || busy)}</div>
       <div class="step"><span class="num-badge">2</span><span class="grow">${esc(this.t("calStep2"))}</span></div>
       <div class="step"><span class="num-badge">3</span><span class="grow">${esc(this.t("calStep3"))}</span></div>
