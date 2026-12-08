@@ -418,9 +418,10 @@ overview to a pump page and back.
 Without pytest-playwright or a running bench they are skipped; `-m "not e2e"` leaves them out.
 
 GitHub Actions run the unit and browser tests on every push, pull request and release, and hassfest
-and the HACS check also weekly (`.github/workflows/`), with the device mock from a checkout of
-lgal-doser; *Actions* › *Tests* › *Run workflow* starts them by hand. There
-`LGAL_CI=1` turns a missing mock or test bench into an error instead of skipped tests.
+and the HACS check also weekly (`.github/workflows/`). The tests run in a Debian 13 container
+(`python:3.14-slim-trixie`) with the device mock from a checkout of lgal-doser; *Actions* › *Tests*
+› *Run workflow* starts them by hand. There `LGAL_CI=1` turns a missing mock or test bench into an
+error instead of skipped tests.
 They build their cards on a dashboard of their own (`lgal-e2e`, removed at the end), switch the doser
 to read only for a moment and dose 0.1 ml on the mock. `--headed` shows the browser;
 `LGAL_E2E_URL`, `LGAL_E2E_USER` and `LGAL_E2E_PASSWORD` point them at another instance.
