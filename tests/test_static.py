@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -18,6 +19,9 @@ from custom_components.lg_aquatic_life.coordinator import ERROR_KEYS
 from custom_components.lg_aquatic_life.models import DEVICE_TYPES
 from custom_components.lg_aquatic_life.readonly import read_only_binary_sensors, read_only_sensors
 from custom_components.lg_aquatic_life.services import SCHEMAS
+
+# the card tests run the JavaScript in node; in CI (LGAL_CI) a missing node is an error, not a reason to skip
+NEEDS_NODE = pytest.mark.skipif(shutil.which("node") is None and not os.environ.get("LGAL_CI"), reason="node is not installed")
 
 BASE = Path(__file__).parent.parent / "custom_components" / "lg_aquatic_life"
 
@@ -152,7 +156,7 @@ def test_card_files_exist_and_carry_the_version() -> None:
     assert f"lgal-cards.js?v={VERSION}" in readme, "README: YAML resource with an old version"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+@NEEDS_NODE
 def test_card_javascript_parses() -> None:
     for card in CARD_FILES:
         subprocess.run(["node", "--check", str(BASE / "frontend" / card)], check=True)
@@ -184,7 +188,7 @@ defined.get("ll-strategy-dashboard-lgal-doser").generate({}, hass).then((r) => p
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+@NEEDS_NODE
 def test_dashboard_strategy_generates_pump_pages() -> None:
     out = subprocess.run(
         ["node", "-e", STRATEGY_JS, str(BASE / "frontend" / CARD_FILES[0])], check=True, capture_output=True, text=True
@@ -206,7 +210,7 @@ def test_dashboard_strategy_generates_pump_pages() -> None:
     assert all(c["device"] == "dev2" for c in cards)
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+@NEEDS_NODE
 def test_dashboard_strategy_read_only() -> None:
     script = STRATEGY_JS.replace('{ doser: "aa:bb" }, "ok"', '{ doser: "aa:bb", control: false }, "ok"')
     assert script != STRATEGY_JS
@@ -235,7 +239,7 @@ process.stdout.write(JSON.stringify(out));
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+@NEEDS_NODE
 def test_card_editors_have_display_switches_and_labels() -> None:
     card = BASE / "frontend" / CARD_FILES[0]
     forms = json.loads(subprocess.run(["node", "-e", EDITOR_JS, str(card)], check=True, capture_output=True, text=True).stdout)

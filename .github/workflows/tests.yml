@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     container: python:3.14-slim-trixie  # Debian 13; GitHub's runners themselves are Ubuntu only
     steps:
-      - name: Debian packages (git for the submodules of lgal-doser, a compiler for pymicro-vad and pyspeex-noise)
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates build-essential
+      - name: Debian packages (git for the submodules of lgal-doser, a compiler for pymicro-vad and pyspeex-noise, node for the card tests)
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates build-essential nodejs
       - uses: actions/checkout@v5
         with:
           path: lgal_ha

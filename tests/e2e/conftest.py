@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from .bench import CLIENT_ID, HA, TEST_DASHBOARD, HomeAssistant, login
+from .bench import CLIENT_ID, HA, STRATEGY_DASHBOARD, TEST_DASHBOARD, HomeAssistant, login
 
 E2E = Path(__file__).parent
 
@@ -113,6 +113,10 @@ def ha(browser, browser_context_args: dict, ha_tokens: dict):
     if not any(d["url_path"] == TEST_DASHBOARD for d in dashboards):
         hass.ws({"type": "lovelace/dashboards/create", "url_path": TEST_DASHBOARD, "title": "LGAL e2e",
                  "require_admin": False, "show_in_sidebar": False, "mode": "storage"})
+    # warm-up: the first dashboard with the cards loads the frontend and the card module, which can take
+    # longer than a test's 5 s on a cold or slow machine (CI container)
+    page.goto(f"/{STRATEGY_DASHBOARD}/doser")
+    page.locator("lgal-doser-card .grid").first.wait_for(timeout=60_000)
     yield hass
     for d in hass.ws({"type": "lovelace/dashboards/list"}):
         if d["url_path"] == TEST_DASHBOARD:
