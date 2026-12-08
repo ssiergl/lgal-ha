@@ -34,7 +34,8 @@ def _free_port() -> int:
 def _start_mock(env_extra: dict[str, str]):
     mock = DOSER_REPO / "tools" / "mock" / "webui_server.py"
     if not mock.exists():
-        pytest.skip(f"device mock not found at {mock} (set LGAL_DOSER_REPO)")
+        # in CI (LGAL_CI) a missing mock is an error, not a reason to skip
+        (pytest.fail if os.environ.get("LGAL_CI") else pytest.skip)(f"device mock not found at {mock} (set LGAL_DOSER_REPO)")
     port = _free_port()
     env = {**os.environ, **env_extra}
     proc = subprocess.Popen(

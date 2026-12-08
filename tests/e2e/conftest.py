@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import time
 import urllib.error
 import urllib.request
@@ -45,6 +46,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     # tests of pytest-homeassistant-custom-component could not start theirs after it
     items[:] = [item for item in items if item not in ours] + ours
     reason = _unavailable()
+    if reason and os.environ.get("LGAL_CI"):
+        # in CI a missing bench or Playwright is an error, not a reason to skip
+        raise pytest.UsageError(f"browser tests required: {reason}")
     for item in ours:
         item.add_marker(pytest.mark.e2e)
         if reason:

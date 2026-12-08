@@ -1,0 +1,5 @@
+# Tests and the local test bench (tools/dev_ha.py): pip install -r requirements_test.txt
+# pytest-homeassistant-custom-component pins Home Assistant (2026.10.4) and pytest
+pytest-homeassistant-custom-component==0.13.375
+home-assistant-frontend==20260930.5
+pytest-playwright==0.10.0

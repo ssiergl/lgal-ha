@@ -378,9 +378,13 @@ diagnostics and the platforms are shared.
 ## Development and tests
 
 ```bash
-pip install pytest-homeassistant-custom-component
-python -m pytest tests
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements_test.txt
+.venv/bin/python -m pytest tests
 ```
+
+`requirements_test.txt` pins Home Assistant (through pytest-homeassistant-custom-component), its
+frontend for the test bench and pytest-playwright for the browser tests.
 
 The tests start the firmware's device mock from a sibling checkout of [lgal-doser](https://github.com/ssiergl/lgal-doser) (`../lgal-doser` or `../lgal_doser`, or `LGAL_DOSER_REPO`)
 and run the integration in a real Home Assistant core: setup, child devices, dosing via the live
@@ -406,13 +410,17 @@ editor, read only (the option `control` off), manual dosing with `confirm: false
 overview to a pump page and back.
 
 ```bash
-pip install pytest-playwright
-playwright install chromium
-python3 tools/dev_ha.py   # in a second terminal, until it prints "ready"
-python -m pytest tests/e2e
+.venv/bin/playwright install chromium
+.venv/bin/python tools/dev_ha.py   # in a second terminal, until it prints "ready"
+.venv/bin/python -m pytest tests/e2e
 ```
 
 Without pytest-playwright or a running bench they are skipped; `-m "not e2e"` leaves them out.
+
+GitHub Actions run the unit tests on every push and pull request, and hassfest and the HACS check
+also weekly (`.github/workflows/`). The browser tests run for pull requests, releases and by hand
+(*Actions* › *Tests* › *Run workflow*), with the device mock from a checkout of lgal-doser. There
+`LGAL_CI=1` turns a missing mock or test bench into an error instead of skipped tests.
 They build their cards on a dashboard of their own (`lgal-e2e`, removed at the end), switch the doser
 to read only for a moment and dose 0.1 ml on the mock. `--headed` shows the browser;
 `LGAL_E2E_URL`, `LGAL_E2E_USER` and `LGAL_E2E_PASSWORD` point them at another instance.
