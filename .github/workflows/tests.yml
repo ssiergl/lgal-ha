@@ -44,6 +44,7 @@ jobs:
     name: Browser tests
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,12 +59,17 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: lgal_ha/requirements_test.txt
-      - run: pip install -r lgal_ha/requirements_test.txt
-      - run: python -m playwright install --with-deps chromium
+      # a venv like at home: Home Assistant installs what its integrations need on start into it
+      - name: Install
+        working-directory: lgal_ha
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements_test.txt
+          .venv/bin/python -m playwright install --with-deps chromium
       - name: Start the test bench
         working-directory: lgal_ha
         run: |
-          PYTHONUNBUFFERED=1 nohup python tools/dev_ha.py > bench.log 2>&1 &
+          PYTHONUNBUFFERED=1 nohup .venv/bin/python tools/dev_ha.py > bench.log 2>&1 &
           for i in $(seq 1 90); do
             grep -q "^ready:" bench.log && exit 0
             sleep 2
@@ -72,7 +78,7 @@ jobs:
           exit 1
       - name: Browser tests
         working-directory: lgal_ha
-        run: python -m pytest tests/e2e
+        run: .venv/bin/python -m pytest tests/e2e --maxfail=3  # a broken bench fails every test after 30 s
       - name: Bench log
         if: failure()
         run: tail -n 200 lgal_ha/bench.log
