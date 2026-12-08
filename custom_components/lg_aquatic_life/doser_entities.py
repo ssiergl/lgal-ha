@@ -276,18 +276,18 @@ SENSORS = (
     LgalSensorDescription(
         key="dosed_today", translation_key="dosed_today", pump=True,
         device_class=SensorDeviceClass.VOLUME, state_class=SensorStateClass.TOTAL_INCREASING,
-        native_unit_of_measurement=ML, suggested_display_precision=1,
+        native_unit_of_measurement=ML, suggested_display_precision=2,
         value_fn=lambda c, n: _p(c, n, "daily", "used_ml"),
     ),
     LgalSensorDescription(
         key="planned_today", translation_key="planned_today", pump=True,
-        native_unit_of_measurement=ML, state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=1,
+        native_unit_of_measurement=ML, state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=2,
         value_fn=lambda c, n: _s(c, n, "planned_today_ml"),
     ),
     LgalSensorDescription(
         key="total_dosed", translation_key="total_dosed", pump=True,
         device_class=SensorDeviceClass.VOLUME, state_class=SensorStateClass.TOTAL_INCREASING,
-        native_unit_of_measurement=ML, suggested_display_precision=0,
+        native_unit_of_measurement=ML, suggested_display_precision=2,
         value_fn=lambda c, n: _p(c, n, "total_ml"),
     ),
     LgalSensorDescription(
@@ -331,7 +331,7 @@ SENSORS = (
     ),
     LgalSensorDescription(
         key="boost_remaining", translation_key="boost_remaining", pump=True,
-        native_unit_of_measurement=ML, suggested_display_precision=1,
+        native_unit_of_measurement=ML, suggested_display_precision=2,
         value_fn=lambda c, n: (_boost(c, n) or {}).get("remaining_ml", 0.0),
         attrs_fn=_boost_attrs,
     ),
@@ -504,7 +504,7 @@ BINARY_SENSORS = (
 NUMBERS = (
     LgalNumberDescription(
         key="daily_limit", translation_key="daily_limit", pump=True, entity_category=EntityCategory.CONFIG,
-        native_min_value=0, native_max_value=10000, native_step=0.1, mode=NumberMode.BOX, native_unit_of_measurement=ML,
+        native_min_value=0, native_max_value=10000, native_step=0.01, mode=NumberMode.BOX, native_unit_of_measurement=ML,
         value_fn=_limit_ml, set_fn=lambda c, n, v: c.async_settings(n, daily_limit_ml=float(v)),
     ),
     LgalNumberDescription(

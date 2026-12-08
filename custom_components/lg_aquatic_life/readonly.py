@@ -31,6 +31,14 @@ def _category(category: EntityCategory | None) -> EntityCategory | None:
     return EntityCategory.DIAGNOSTIC if category is EntityCategory.CONFIG else category
 
 
+def _decimals(step: float | None) -> int | None:
+    # as many decimals as the control's step: 0.01 → 2, 0.05 → 2, 1 → 0
+    if step is None:
+        return None
+    text = f"{step:f}".rstrip("0").rstrip(".")
+    return len(text.split(".")[1]) if "." in text else 0
+
+
 def _hhmm(fn):
     def value(c, n):
         v = fn(c, n)
@@ -46,7 +54,10 @@ def read_only_sensors(entities: ModelEntities) -> tuple[LgalSensorDescription, .
         "entity_registry_enabled_default": d.entity_registry_enabled_default,
     }
     out = [
-        LgalSensorDescription(**common(d), value_fn=d.value_fn, native_unit_of_measurement=d.native_unit_of_measurement)
+        LgalSensorDescription(
+            **common(d), value_fn=d.value_fn, native_unit_of_measurement=d.native_unit_of_measurement,
+            suggested_display_precision=_decimals(d.native_step),
+        )
         for d in entities.numbers
     ]
     out += [

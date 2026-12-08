@@ -38,7 +38,7 @@
 
 (() => {
 const DOMAIN = "lg_aquatic_life";
-const VERSION = "0.6.6";
+const VERSION = "0.6.7";
 const TIERS = ["slow", "medium", "fast"];
 const MODES = ["auto", "manual_only", "disabled"];
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -1278,6 +1278,9 @@ class LgalDoserPumpCard extends LgalDoserCard {
       const whole = Math.floor(days);
       text = !ct.empty && days < 1 ? this.t("lessDay") : whole === 1 ? this.t("day1") : this.t("daysN", { n: fmt(whole, 0) });
     }
+    // millilitres up to two decimals without trailing zeros, like the card's other amounts (Home Assistant's
+    // display precision is a fixed count, and a number shows the device's raw value, "1500.0")
+    else if (s.attributes.unit_of_measurement === "mL") text = `${fmt(num(v))} mL`;
     else text = hass.formatEntityState ? hass.formatEntityState(s) : `${v}${s.attributes.unit_of_measurement ? ` ${s.attributes.unit_of_measurement}` : ""}`;
     if (how === "time" && key === "next_dose") {
       const ml = num(attr(hass, eid, "ml"));
@@ -2724,7 +2727,7 @@ class LgalDoserHistoryCard extends HTMLElement {
       const day = days[i];
       const date = new Date(`${day.date}T12:00:00`).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "numeric" });
       const rows = shown.map((n) => `<div class="r"><i style="background:${seriesColor(n)}"></i>${esc(nameOf(n))}
-        <b>${fmt(day.ml[n - 1] || 0, 2, 2)} ml</b><small>${day.doses[n - 1] || 0} ×</small></div>`).join("");
+        <b>${fmt(day.ml[n - 1] || 0)} ml</b><small>${day.doses[n - 1] || 0} ×</small></div>`).join("");
       tipEl.innerHTML = `<div class="d">${esc(date)}${day.date === todayIso ? ` · ${esc(tr("soFar"))}` : ""}</div>${rows}`;
       bandEl.setAttribute("x", (L + i * gw).toFixed(1));
       bandEl.setAttribute("visibility", "visible");
