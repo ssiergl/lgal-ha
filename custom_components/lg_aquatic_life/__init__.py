@@ -26,6 +26,7 @@ from .frontend_resource import async_ensure_resource, async_remove_resources
 from .models import DeviceType, device_type
 from .readonly import async_remove_other_mode
 from .services import async_setup_services
+from .ui_proxy import async_setup_ui, async_update_panel
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     async_at_started(hass, _async_register_resources)
     async_setup_services(hass)
+    await async_setup_ui(hass)
     return True
 
 
@@ -156,6 +158,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool
     entry.async_on_unload(coordinator.async_add_listener(_reload_on_refit(hass, entry, coordinator)))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_fix_entity_ids(hass, entry, coordinator)
+    async_update_panel(hass)
     return True
 
 
@@ -186,7 +189,9 @@ def _reload_on_refit(hass: HomeAssistant, entry: ConfigEntry, coordinator):
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    async_update_panel(hass)
+    return unloaded
 
 
 async def async_remove_config_entry_device(hass: HomeAssistant, entry: LgalConfigEntry, device: dr.DeviceEntry) -> bool:
@@ -199,6 +204,7 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: LgalConfi
 
 async def async_remove_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> None:
     """Remove the dashboard resources together with the last device."""
+    async_update_panel(hass, removed=entry.entry_id)
     others = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
     if others:
         return

@@ -52,6 +52,25 @@ Dashboard-Vorlage lässt die Bedienkarten weg). Ändern jederzeit unter **Einste
 Dienste → LG Aquatic Life → Konfigurieren**; das Gerät wird dann mit den anderen Entitäten neu
 eingerichtet. Vor dieser Option hinzugefügte Geräte behalten die Steuerung.
 
+### Weboberfläche in der Seitenleiste
+
+Optional, standardmäßig aus: **Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren →
+Weboberfläche in der Seitenleiste** zeigt die eigene Weboberfläche des Geräts unter **LG Aquatic Life**
+in der Seitenleiste, zu Hause und unterwegs über Home Assistant Cloud (Nabu Casa) oder einen anderen
+Fernzugriff auf Home Assistant. Dafür braucht der Doser Firmware **0.1.3-rc.2** oder neuer (die Option
+meldet es, wenn das Gerät eine ältere hat). Sind mehrere Geräte eingeschaltet, gibt es eine Geräteauswahl.
+
+- Nur **Administratoren** von Home Assistant sehen das Panel und können die Seiten öffnen.
+- Das Gerät fragt weiter nach **seinem eigenen Admin-Passwort**; Home Assistant meldet nicht für dich an.
+- Home Assistant reicht die Seiten durch wie das Ingress seiner Apps: ein kurzlebiges Cookie nur für den
+  Gerätepfad (HttpOnly, SameSite=Strict, 15 Minuten, erneuert solange das Panel offen ist), keine
+  Anmeldung von Home Assistant erreicht das Gerät, und nur das eigene Sitzungs-Cookie des Geräts geht hin.
+- Die Seiten laufen dann unter der Adresse von Home Assistant. Die Option nur für ein Gerät einschalten,
+  dem du vertraust, wie bei jeder App mit Oberfläche in der Seitenleiste.
+- Das Gerät begrenzt falsche Passwörter pro IP-Adresse. Über Home Assistant kommt jeder Versuch von
+  dessen Adresse; eine Sperre nach zu vielen falschen Passwörtern gilt dann für alle, die das Gerät über
+  Home Assistant öffnen (der API-Schlüssel der Integration ist nicht betroffen).
+
 ## Geräte und Entitäten
 
 Jeder Doser ist ein Gerät, **jeder bestückte Pumpenkopf ein eigenes Untergerät**, benannt wie die

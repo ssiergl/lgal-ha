@@ -158,7 +158,7 @@ def test_card_files_exist_and_carry_the_version() -> None:
 
 @NEEDS_NODE
 def test_card_javascript_parses() -> None:
-    for card in CARD_FILES:
+    for card in (*CARD_FILES, "lgal-devices-panel.js"):
         subprocess.run(["node", "--check", str(BASE / "frontend" / card)], check=True)
 
 

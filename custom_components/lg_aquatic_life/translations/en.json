@@ -65,15 +65,21 @@
   "options": {
     "step": {
       "init": {
-        "title": "Read or control",
+        "title": "Options",
         "description": "With control, Home Assistant can dose, stop, change schedules and settings and install firmware. Without it, it only reads: the settings show as sensors. The device is set up again with the other entities.",
         "data": {
-          "control": "Allow control and settings"
+          "control": "Allow control and settings",
+          "web_ui": "Web interface in the sidebar"
         },
         "data_description": {
-          "control": "Off = read only."
+          "control": "Off = read only.",
+          "web_ui": "Shows the device's own web interface under \"LG Aquatic Life\" in the sidebar, for administrators only, at home and through Nabu Casa. The device still asks for its own admin password. Its pages then run under the address of Home Assistant: turn it on only for a device you trust. Needs firmware {min} or newer."
         }
       }
+    },
+    "error": {
+      "firmware_too_old": "The device runs firmware {version}; the web interface in the sidebar needs {min} or newer. Update the firmware first.",
+      "cannot_connect": "The device cannot be reached."
     }
   },
   "device": {

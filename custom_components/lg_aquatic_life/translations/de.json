@@ -65,15 +65,21 @@
   "options": {
     "step": {
       "init": {
-        "title": "Lesen oder steuern",
+        "title": "Optionen",
         "description": "Mit Steuerung kann Home Assistant dosieren, stoppen, Zeitpläne und Einstellungen ändern und Firmware installieren. Ohne liest es nur: Die Einstellungen erscheinen als Sensoren. Das Gerät wird dafür mit den anderen Entitäten neu eingerichtet.",
         "data": {
-          "control": "Steuerung und Einstellungen erlauben"
+          "control": "Steuerung und Einstellungen erlauben",
+          "web_ui": "Weboberfläche in der Seitenleiste"
         },
         "data_description": {
-          "control": "Aus = nur lesen."
+          "control": "Aus = nur lesen.",
+          "web_ui": "Zeigt die eigene Weboberfläche des Geräts unter „LG Aquatic Life“ in der Seitenleiste, nur für Administratoren, zu Hause und über Nabu Casa. Das Gerät fragt weiter nach seinem eigenen Admin-Passwort. Seine Seiten laufen dann unter der Adresse von Home Assistant: nur für ein Gerät einschalten, dem du vertraust. Braucht Firmware {min} oder neuer."
         }
       }
+    },
+    "error": {
+      "firmware_too_old": "Das Gerät hat Firmware {version}; die Weboberfläche in der Seitenleiste braucht {min} oder neuer. Bitte zuerst die Firmware aktualisieren.",
+      "cannot_connect": "Das Gerät ist nicht erreichbar."
     }
   },
   "device": {

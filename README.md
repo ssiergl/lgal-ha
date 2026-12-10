@@ -23,6 +23,7 @@ preview and the lock policy "ask"; with older firmware those entities and option
 
 - [Installation](#installation)
 - [Setup](#setup)
+  - [Web interface in the sidebar](#web-interface-in-the-sidebar)
 - [Devices and entities](#devices-and-entities)
 - [Actions](#actions)
 - [Events](#events)
@@ -65,6 +66,25 @@ Change it any time under **Settings → Devices & services → LG Aquatic Life �
 is then set up again with the other entities. Devices added before this option keep control.
 *Reconfigure* on the integration entry changes address and key. A device added by IP address gets its
 new address from mDNS when DHCP hands out a different one.
+
+### Web interface in the sidebar
+
+Optional, off by default: **Settings → Devices & services → LG Aquatic Life → Configure → Web
+interface in the sidebar** shows the device's own web interface under **LG Aquatic Life** in the
+sidebar, at home and on the road through Home Assistant Cloud (Nabu Casa) or any other remote access to
+Home Assistant. It needs doser firmware **0.1.3-rc.2** or newer (the option says so when the device
+runs an older one). With more than one device turned on, the panel has a device picker.
+
+- Only **administrators** of Home Assistant see the panel and can open the pages.
+- The device still asks for **its own admin password**; Home Assistant does not sign in for you.
+- Home Assistant passes the pages through like the ingress of its apps: a short-lived cookie that
+  only the device path gets (HttpOnly, SameSite=Strict, 15 minutes, renewed while the panel is open),
+  no sign-in of Home Assistant reaches the device, and only the device's own session cookie goes to it.
+- The pages then run under the address of Home Assistant. Turn the option on only for a device you
+  trust, as with any app that shows its interface in the sidebar.
+- The device limits wrong passwords per IP address. Behind Home Assistant every attempt comes from
+  Home Assistant's address, so a lockout after too many wrong passwords applies to everyone who opens
+  the device through Home Assistant (the API key of the integration is not affected).
 
 ## Devices and entities
 
@@ -204,7 +224,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.6.8
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.7.0
       type: module
 ```
 

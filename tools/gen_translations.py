@@ -275,11 +275,21 @@ CONFIG = {
 
 OPTIONS = {
  "step": {
-  "init": {"title": t("Read or control", "Lesen oder steuern"),
+  "init": {"title": t("Options", "Optionen"),
            "description": t("With control, Home Assistant can dose, stop, change schedules and settings and install firmware. Without it, it only reads: the settings show as sensors. The device is set up again with the other entities.",
                             "Mit Steuerung kann Home Assistant dosieren, stoppen, Zeitpläne und Einstellungen ändern und Firmware installieren. Ohne liest es nur: Die Einstellungen erscheinen als Sensoren. Das Gerät wird dafür mit den anderen Entitäten neu eingerichtet."),
-           "data": {"control": t("Allow control and settings", "Steuerung und Einstellungen erlauben")},
-           "data_description": {"control": t("Off = read only.", "Aus = nur lesen.")}},
+           "data": {"control": t("Allow control and settings", "Steuerung und Einstellungen erlauben"),
+                    "web_ui": t("Web interface in the sidebar", "Weboberfläche in der Seitenleiste")},
+           "data_description": {
+               "control": t("Off = read only.", "Aus = nur lesen."),
+               # ui_proxy.py: the device's own pages through Home Assistant
+               "web_ui": t("Shows the device's own web interface under \"LG Aquatic Life\" in the sidebar, for administrators only, at home and through Nabu Casa. The device still asks for its own admin password. Its pages then run under the address of Home Assistant: turn it on only for a device you trust. Needs firmware {min} or newer.",
+                           "Zeigt die eigene Weboberfläche des Geräts unter „LG Aquatic Life“ in der Seitenleiste, nur für Administratoren, zu Hause und über Nabu Casa. Das Gerät fragt weiter nach seinem eigenen Admin-Passwort. Seine Seiten laufen dann unter der Adresse von Home Assistant: nur für ein Gerät einschalten, dem du vertraust. Braucht Firmware {min} oder neuer.")}},
+ },
+ "error": {
+  "firmware_too_old": t("The device runs firmware {version}; the web interface in the sidebar needs {min} or newer. Update the firmware first.",
+                        "Das Gerät hat Firmware {version}; die Weboberfläche in der Seitenleiste braucht {min} oder neuer. Bitte zuerst die Firmware aktualisieren."),
+  "cannot_connect": t("The device cannot be reached.", "Das Gerät ist nicht erreichbar."),
  },
 }
 

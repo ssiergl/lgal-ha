@@ -18,8 +18,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .api import DeviceIdentity, LgalApi, LgalAuthError, LgalConnectionError, LgalError, LgalSetupRequired
-from .const import CONF_API_KEY, CONF_CONTROL, DOMAIN, VENDOR
+from .const import CONF_API_KEY, CONF_CONTROL, CONF_WEB_UI, DOMAIN, VENDOR
 from .models import device_type
+from . import ui_proxy
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -180,16 +181,40 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class LgalOptionsFlow(OptionsFlowWithReload):
-    """Read only, or control and settings too (the device is set up again with the other entities)."""
+    """Read only or control (the device is set up again with the other entities); the device's own
+    web UI in the sidebar (ui_proxy.py, needs firmware with relative addresses)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        placeholders = {"min": ui_proxy.MIN_FIRMWARE, "version": "?"}
         if user_input is not None:
-            return self.async_create_entry(data={**self.config_entry.options, CONF_CONTROL: bool(user_input[CONF_CONTROL])})
+            web_ui = bool(user_input.get(CONF_WEB_UI))
+            if web_ui and not self.config_entry.options.get(CONF_WEB_UI):
+                # the firmware the device runs now (an update since the setup counts)
+                entry = self.config_entry
+                api = LgalApi(async_get_clientsession(self.hass), entry.data[CONF_HOST], entry.data[CONF_API_KEY])
+                try:
+                    placeholders["version"] = (await api.identify()).firmware or "?"
+                except LgalError:
+                    errors["base"] = "cannot_connect"
+                else:
+                    if not ui_proxy.firmware_supported(placeholders["version"]):
+                        errors[CONF_WEB_UI] = "firmware_too_old"
+            if not errors:
+                return self.async_create_entry(
+                    data={**self.config_entry.options, CONF_CONTROL: bool(user_input[CONF_CONTROL]), CONF_WEB_UI: web_ui}
+                )
+        current = user_input or {}
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
-                {vol.Required(CONF_CONTROL, default=control_allowed(self.config_entry)): bool}
+                {
+                    vol.Required(CONF_CONTROL, default=current.get(CONF_CONTROL, control_allowed(self.config_entry))): bool,
+                    vol.Required(CONF_WEB_UI, default=bool(self.config_entry.options.get(CONF_WEB_UI, False))): bool,
+                }
             ),
+            errors=errors,
+            description_placeholders=placeholders,
         )
 
 

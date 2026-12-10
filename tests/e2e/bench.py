@@ -111,6 +111,20 @@ class HomeAssistant:
             time.sleep(0.5)
         pytest.fail(f"the doser did not come back with control={control}")
 
+    def set_web_ui(self, on: bool, timeout: float = 90) -> None:
+        """The option "web_ui" (the device's own pages in the sidebar); waits until the doser is set up again."""
+        flow = self.rest("POST", "/api/config/config_entries/options/flow", {"handler": self.entry_id()})
+        result = self.rest("POST", f"/api/config/config_entries/options/flow/{flow['flow_id']}",
+                           {"control": self.control(), "web_ui": on})
+        assert result["type"] == "create_entry", result
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            alarm, pumps = self._doser_states()
+            if alarm and pumps and all(p["state"] not in ("unavailable", "unknown") for p in pumps):
+                return
+            time.sleep(0.5)
+        pytest.fail(f"the doser did not come back with web_ui={on}")
+
     # the test dashboard
 
     def show(self, page, cards: list[dict[str, Any]], *, edit: bool = False) -> None:
