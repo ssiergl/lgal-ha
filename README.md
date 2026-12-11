@@ -111,7 +111,8 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 | Dosed today, Planned today, Total dosed | sensors | ml |
 | Next dose, Next dose amount | sensors | time stamp and ml (incl. boost share) |
 | Activity, Dose progress | sensors | idle / dosing / priming / draining / calibrating, live via WebSocket; `paused` while an empty container pauses the pump |
-| Last result, Last dose | sensors | result of the last run (done, stopped, driver fault, locked, …) |
+| Last result | sensor | result of the last run (done, stopped, driver fault, locked, …) |
+| Last dose | sensor | time stamp: end of the last dose that delivered something, whatever started it (schedule, boost, by hand, API, MQTT); with doser firmware before 0.1.3 the start of the last scheduled dose or boost, unknown after a restart of the doser |
 | Skipped today | sensor | with the reason of the last skip |
 | Boost remaining | sensor | ml, with the boost details as attributes |
 | Schedule | sensor | none / spread / times; the whole plan and today's doses as attributes |
