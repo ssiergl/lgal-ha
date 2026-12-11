@@ -2,7 +2,7 @@
 
 # LG Aquatic Life for Home Assistant
 
-**Deutsch:** eine Kurzfassung auf Deutsch steht in [README.de.md](README.de.md); diese englische Fassung ist die vollständige Doku.
+**Deutsch:** die vollständige Doku auf Deutsch steht in [README.de.md](README.de.md).
 
 Custom integration for the devices of **LG Aquatic Life**. It talks to each device directly on your local
 network over its REST API and a live WebSocket: no cloud, no MQTT broker, no extra containers. Devices
@@ -117,7 +117,7 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 | Boost remaining | sensor | ml, with the boost details as attributes |
 | Schedule | sensor | none / spread / times; the whole plan and today's doses as attributes |
 | Calibration, Calibrated at | sensors | ml per revolution |
-| Pump tube operating hours, Pump tube wear | sensors | the worn tube in the pump head |
+| Pump tube hours, Pump tube wear | sensors | the worn tube in the pump head |
 | Running, Container empty, Container almost empty, Container running low, Driver fault, Daily limit reached, Calibration due, Pump tube worn, Boost, Calibration waiting for measurement | binary sensors | *Container empty* is a critical alarm (red LED) at 0 ml, together with *almost empty*; both end with a refill |
 | Mode | select | automatic / manual only / off |
 | Schedule | switch | automatic ↔ manual only |
@@ -410,7 +410,7 @@ frontend for the test bench and pytest-playwright for the browser tests.
 The tests start the firmware's device mock from a sibling checkout of [lgal-doser](https://github.com/ssiergl/lgal-doser) (`../lgal-doser` or `../lgal_doser`, or `LGAL_DOSER_REPO`)
 and run the integration in a real Home Assistant core: setup, child devices, dosing via the live
 connection, priming, calibration, schedules, boost, history events, translated errors, the config
-flow and re-authentication; plus consistency checks of translations, icons, actions and the card file.
+flow and re-authentication, the web interface in the sidebar; plus consistency checks of translations, icons, actions and the card file.
 
 Translations are generated: edit `tools/gen_translations.py` and run
 
@@ -420,7 +420,7 @@ python3 tools/gen_translations.py custom_components/lg_aquatic_life/translations
 
 `tools/dev_ha.py` starts a complete local test bench: the device mock and Home Assistant (with
 `home-assistant-frontend` installed) in `./config`, onboarded with a test user, the mock doser added
-and a dashboard with all three cards, at `http://127.0.0.1:8123/lgal-dev` (user `dev`, password
+and a dashboard from the dashboard template, at `http://127.0.0.1:8123/lgal-dev` (user `dev`, password
 `dev-password`).
 
 ### Browser tests
@@ -428,7 +428,7 @@ and a dashboard with all three cards, at `http://127.0.0.1:8123/lgal-dev` (user 
 `tests/e2e/` drives the cards in Chromium (Playwright) against that test bench: pumps per row of the
 overview at 1400, 1000, 768 and 500 px and with `max_columns`, the display switches of every card
 editor, read only (the option `control` off), manual dosing with `confirm: false`, and the way from the
-overview to a pump page and back.
+overview to a pump page and back, and the device's web interface in the sidebar.
 
 ```bash
 .venv/bin/playwright install chromium
