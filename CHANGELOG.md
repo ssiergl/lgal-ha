@@ -16,3 +16,6 @@ All notable changes to the Home Assistant integration. The format follows
 - Cards, read only: the overview, a pump's card and the pages of the dashboard template called the
   pumps "Pump 1" to "Pump 5" instead of by their names. They show the names now, as with control,
   and keep them while the doser cannot be reached.
+- Pump settings card: with a warning or alarm threshold of its own, the hint below it called the
+  pump's own number the default ("0 = default (20)"). The number is given only while the pump uses
+  the default.

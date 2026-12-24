@@ -259,6 +259,44 @@ def test_card_editors_have_display_switches_and_labels() -> None:
     assert keys(en) and keys(en) == keys(de.split("\n};", 1)[0]), "card editor labels differ between English and German"
 
 
+# One card for the pump of a doser with the given entities (translation key -> [state, attributes]),
+# without a browser: runs the function of the second argument on it.
+CARD_JS = r"""
+const defined = new Map();
+globalThis.window = globalThis;
+globalThis.HTMLElement = class {};
+globalThis.customElements = { get: (t) => defined.get(t), define: (t, c) => defined.set(t, c) };
+console.info = () => {};
+require(process.argv[1]);
+const { tag, pump } = JSON.parse(process.argv[2]);
+const entities = {}, states = {};
+for (const [key, [state, attributes]] of Object.entries({ activity: ["idle", { doser: "aa:bb", pump: 1 }], ...pump })) {
+  entities[`x.${key}`] = { platform: "lg_aquatic_life", device_id: "dev1", translation_key: key };
+  states[`x.${key}`] = { state: String(state), attributes: attributes || {} };
+}
+const card = Object.create(defined.get(tag).prototype);
+card._config = {};
+card._hass = { entities, states, devices: {}, locale: { language: "en" } };
+process.stdout.write(JSON.stringify(eval(process.argv[3])(card)));
+"""
+
+
+def _card(tag: str, pump: dict, js: str = "(card) => card._body()"):
+    args = ["node", "-e", CARD_JS, str(BASE / "frontend" / CARD_FILES[0]), json.dumps({"tag": tag, "pump": pump}), js]
+    return json.loads(subprocess.run(args, check=True, capture_output=True, text=True).stdout)
+
+
+@NEEDS_NODE
+@pytest.mark.parametrize(("own", "in_force", "hint"), [(0, 7, "0 = default (7)"), (20, 20, "0 = default")])
+def test_threshold_hint_names_the_default_only_when_known(own: int, in_force: int, hint: str) -> None:
+    """The device tells the threshold in force: the default, or the pump's own one when it has one."""
+    body = _card("lgal-doser-pump-settings-card", {
+        "container_remaining": [250, {"tracked": True, "capacity_ml": 500, "warn_days": in_force, "low_days": in_force}],
+        "warn_days": [own, {"min": 0, "max": 60}], "low_days": [own, {"min": 0, "max": 60}],
+    })
+    assert re.findall(r"<small>(0 = default[^<]*)</small>", body) == [hint, hint]
+
+
 def test_brand_images() -> None:
     for name in ("icon.png", "icon@2x.png", "logo.png", "logo@2x.png"):
         data = (BASE / "brand" / name).read_bytes()

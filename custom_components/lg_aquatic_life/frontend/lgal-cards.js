@@ -137,7 +137,7 @@ const TEXTS = {
     // settings
     settingsTitle: "Pump settings", name: "Name", mode: "Mode", dailyLimit: "Daily limit", zeroOff: "0 = off",
     container: "Container", capacity: "Size", capacityHint: "0 = do not track", content: "Content", refilled: "Refilled",
-    warnDays: "Warning below", lowDays: "Alarm below", daysRange: "days of range", zeroDefault: "0 = default ({n})",
+    warnDays: "Warning below", lowDays: "Alarm below", daysRange: "days of range", zeroDefault: "0 = default ({n})", zeroDefaultOnly: "0 = default",
     remind: "Calibration reminder", remindOff: "Off", months: "{n} months", tube: "Pump tube", tubeHours: "{h} of {limit} h",
     tubeReplaced: "Pump tube replaced…", tubeConfirm: "Reset the pump tube counter? A new pump tube delivers a little differently: fill the tube afterwards and calibrate the pump again.",
     onEmpty: "When the container is empty", continue: "Keep dosing", pause: "Pause",
@@ -264,7 +264,7 @@ const TEXTS = {
     pContainer: "Der Inhalt kann nicht größer sein als der Behälter.",
     settingsTitle: "Pumpeneinstellungen", name: "Name", mode: "Betriebsart", dailyLimit: "Tageslimit", zeroOff: "0 = aus",
     container: "Behälter", capacity: "Größe", capacityHint: "0 = nicht verfolgen", content: "Inhalt", refilled: "Aufgefüllt",
-    warnDays: "Warnung unter", lowDays: "Alarm unter", daysRange: "Tage Reichweite", zeroDefault: "0 = Standard ({n})",
+    warnDays: "Warnung unter", lowDays: "Alarm unter", daysRange: "Tage Reichweite", zeroDefault: "0 = Standard ({n})", zeroDefaultOnly: "0 = Standard",
     remind: "Kalibrier-Erinnerung", remindOff: "Aus", months: "{n} Monate", tube: "Pumpenschlauch", tubeHours: "{h} von {limit} h",
     tubeReplaced: "Pumpenschlauch getauscht…", tubeConfirm: "Den Pumpenschlauch-Zähler zurücksetzen? Ein neuer Pumpenschlauch fördert etwas anders: den Schlauch danach füllen und die Pumpe neu kalibrieren.",
     onEmpty: "Bei leerem Behälter", continue: "Weiter dosieren", pause: "Pausieren",
@@ -2344,7 +2344,8 @@ class LgalDoserPumpSettingsCard extends LgalBase {
   _signature() {
     const p = this._pump();
     if (!p) return "none";
-    return Object.values(p.ents).map((x) => { const s = st(this._hass, x); return s && s.state; });
+    const ct = containerOf(this._hass, p);
+    return Object.values(p.ents).map((x) => { const s = st(this._hass, x); return s && s.state; }).concat([ct.warnDays, ct.lowDays]);
   }
 
   _numRow(key, label, unit, hint, opts = {}) {
@@ -2374,8 +2375,9 @@ class LgalDoserPumpSettingsCard extends LgalBase {
     const e = p.ents;
     const ct = containerOf(hass, p);
     const tracked = ct.tracked;
-    const defWarn = attr(hass, e.container_remaining, "warn_days");
-    const defLow = attr(hass, e.container_remaining, "low_days");
+    // the device tells the threshold in force: that is the default only while the pump has none of its own
+    const zeroHint = (key, inForce) => (num(val(hass, e[key])) || inForce === null
+      ? this.t("zeroDefaultOnly") : this.t("zeroDefault", { n: inForce }));
     const remind = num(val(hass, e.remind_months));
     const remindOpts = [0, 1, 2, 3, 6, 9, 12, 18, 24];
     if (remind !== null && !remindOpts.includes(remind)) remindOpts.push(remind);
@@ -2393,8 +2395,8 @@ class LgalDoserPumpSettingsCard extends LgalBase {
       ${box ? `<div class="section">${esc(this.t("container"))}</div>` : ""}
       ${box && e.on_empty && st(hass, e.on_empty) ? `${this._chipRow("on_empty", this.t("onEmpty"), [["continue", this.t("continue")], ["pause", this.t("pause")]])}
         <div class="hint">${esc(this.t(`onEmptyHint_${ct.onEmpty === "pause" ? "pause" : "continue"}`))}</div>` : ""}
-      ${thresholds && tracked ? this._numRow("warn_days", `${this.t("warnDays")} …`, this.t("daysUnit"), this.t("zeroDefault", { n: defWarn ?? 7 }), { short: true, step: 1 }) : ""}
-      ${thresholds && tracked ? this._numRow("low_days", `${this.t("lowDays")} …`, this.t("daysUnit"), this.t("zeroDefault", { n: defLow ?? 4 }), { short: true, step: 1 }) : ""}
+      ${thresholds && tracked ? this._numRow("warn_days", `${this.t("warnDays")} …`, this.t("daysUnit"), zeroHint("warn_days", ct.warnDays), { short: true, step: 1 }) : ""}
+      ${thresholds && tracked ? this._numRow("low_days", `${this.t("lowDays")} …`, this.t("daysUnit"), zeroHint("low_days", ct.lowDays), { short: true, step: 1 }) : ""}
 
       ${e.remind_months && on("show_reminder") ? `<div class="section">${esc(this.t("calTitle"))}</div>` : ""}
       ${e.remind_months && on("show_reminder") ? `<div class="row"><span>${esc(this.t("remind"))}</span><span class="ctl"><select data-f="remind_months">
