@@ -121,7 +121,7 @@ Geräts in Home Assistant.
 | Seit leer | Sensor | ml, die dosiert (oder beim Pausieren ausgelassen) wurden, seit der Behälter leer war, 0 nach dem Auffüllen; Anzahl Dosen als Attribut (das Gerät zählt bis 255) |
 | Heute dosiert, Heute geplant, Gesamt dosiert | Sensoren | ml |
 | Nächste Dosis, Menge nächste Dosis | Sensoren | Zeitpunkt und ml (mit Boost-Anteil) |
-| Aktivität, Dosierfortschritt | Sensoren | Bereit / Dosiert / Ansaugen / Leert / Kalibriert, live über WebSocket; `paused`, solange ein leerer Behälter die Pumpe pausiert |
+| Aktivität, Dosierfortschritt | Sensoren | Bereit / Dosiert / Füllt (`priming`) / Leert (`draining`) / Kalibriert, live über WebSocket; `paused`, solange ein leerer Behälter die Pumpe pausiert |
 | Letztes Ergebnis | Sensor | Ergebnis des letzten Laufs (Erledigt, Abgebrochen, Treiberfehler, Gesperrt, …) |
 | Letzte Dosis | Sensor | Zeitpunkt: Ende der letzten Dosis, die etwas gefördert hat, egal wer sie gestartet hat (Zeitplan, Boost, von Hand, API, MQTT); mit Doser-Firmware vor 0.1.3 der Beginn der letzten geplanten Dosis oder des letzten Boosts, unbekannt nach einem Neustart des Dosers |
 | Heute übersprungen | Sensor | mit dem Grund des letzten Auslassens |
@@ -278,9 +278,10 @@ Je Pumpe ein Messzylinder mit dem Füllstand in %, einer ml-Skala, der Restmenge
 ganzen Tagen („< 1 Tag“, solange noch etwas da ist; gelb/rot unter den Warn- und Alarmschwellen der
 Pumpe), ein leerer Behälter rot mit „Leer · seitdem x ml dosiert“ (oder *ausgelassen*, wenn die Pumpe
 pausiert, dann auch mit dem Chip *Pausiert*), der Fortschritt von heute, die nächste Dosis (mit
-Boost-Anteil hervorgehoben), die laufende Dosis mit Fortschritt und Stopp-Taste und kleine Symbole für
-Alarme, Warnungen und Boost. Tippen öffnet die Seite der Pumpe (`navigation_path`), ohne diese den
-Mehr-Info-Dialog der Aktivität der Pumpe.
+Boost-Anteil hervorgehoben) und kleine Symbole für eine laufende Pumpe, Alarme, Warnungen und Boost.
+Tippen öffnet die Seite der Pumpe (`navigation_path`), ohne diese den Mehr-Info-Dialog der Aktivität
+der Pumpe. Fortschritt und Stopp einer Dosis von Hand stehen auf dieser Seite, in der Karte *Manuelle
+Dosierung*.
 
 Die Pumpen stehen nebeneinander, so weit die Breite der Karte reicht: alle in einer Reihe (Desktop),
 sonst zwei je Reihe (Tablet: 2, 2 und 1), auf dem Handy und im Browserfenster bis etwa 500 px eine.
@@ -305,7 +306,7 @@ Start- und Speichern-Tasten, die Kalibrierschritte), bleibt immer.
 
 | Karte | Schalter |
 |---|---|
-| Übersicht | max. Pumpen je Reihe, Alarme und Warnungen, Symbole, Betriebsart und *Pausiert*, Stopp-Tasten, ml-Skala, Restmenge, Reichweite, heute, nächste Dosis |
+| Übersicht | max. Pumpen je Reihe, Alarme und Warnungen, Symbole, Betriebsart und *Pausiert*, ml-Skala, Restmenge, Reichweite, heute, nächste Dosis |
 | Pumpen-Übersicht | Titel, Alarme und Warnungen, Behälter, *Nachgefüllt* und *Ändern*, Werte: Dosierung / Behälter / Pumpe |
 | Manuelle Dosierung | Titel, Geschwindigkeit, heute dosiert und Tageslimit, Nachfrage vor dem Dosieren (`confirm`) |
 | Verbrauch | Titel, Tageslimit, letzter Lauf, insgesamt dosiert, Pumpenschlauch (mit *Pumpenschlauch getauscht*), Füllen, Leeren |
@@ -313,7 +314,7 @@ Start- und Speichern-Tasten, die Kalibrierschritte), bleibt immer.
 | Boost | Titel, Erklärung, Vorschau vom Gerät |
 | Kalibrierung | Titel, Kalibrierstatus |
 | Pumpeneinstellungen | Titel, Name, Betriebsart, Geschwindigkeit, Tageslimit, Behälter (bei leerem Behälter), Warnschwellen, Kalibrier-Erinnerung, Erweitert |
-| Gerät | Titel, Stopp / Neustart, LED-Nachtmodus, Sperrzeiten, Firmware |
+| Gerät | Titel, Neustart, LED-Nachtmodus, Sperrzeiten, Firmware |
 | Historie | Titel, Tagesauswahl, Legende |
 
 ### Karten für eine Pumpe
