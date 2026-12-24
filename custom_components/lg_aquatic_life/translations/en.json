@@ -121,7 +121,7 @@
         "state": {
           "idle": "Idle",
           "dosing": "Dosing",
-          "priming": "Priming",
+          "priming": "Filling",
           "calibrating": "Calibrating",
           "draining": "Emptying"
         }
@@ -456,7 +456,7 @@
             "state": {
               "dose": "Dose",
               "skip": "Dose skipped",
-              "prime": "Priming",
+              "prime": "Tube filled",
               "drain": "Tube emptied",
               "calib_run": "Calibration run",
               "container": "Container",
@@ -584,7 +584,7 @@
       "message": "There is no finished calibration run."
     },
     "err_not_priming": {
-      "message": "The pump is not priming."
+      "message": "Filling the tube has already stopped."
     },
     "err_not_draining": {
       "message": "Emptying the tube has already stopped."
@@ -713,8 +713,8 @@
       }
     },
     "prime": {
-      "name": "Prime",
-      "description": "Fills the tube, at the pump's speed. With a duration it primes for that long; without one it primes while 'beat' keeps coming (hold to run).",
+      "name": "Fill the tube",
+      "description": "Fills the tube, at the pump's speed. With a duration for that long; without one while 'beat' keeps coming (hold to run).",
       "fields": {
         "device_id": {
           "name": "Device",

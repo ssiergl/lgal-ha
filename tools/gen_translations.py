@@ -7,13 +7,13 @@ OUT = pathlib.Path(sys.argv[1])
 
 def t(en, de): return (en, de)
 
-ACTIVITY = {"idle": t("Idle", "Bereit"), "dosing": t("Dosing", "Dosiert"), "priming": t("Priming", "Ansaugen"), "calibrating": t("Calibrating", "Kalibriert"),
+ACTIVITY = {"idle": t("Idle", "Bereit"), "dosing": t("Dosing", "Dosiert"), "priming": t("Filling", "Füllt"), "calibrating": t("Calibrating", "Kalibriert"),
             "draining": t("Emptying", "Leert")}
 RESULT = {"success": t("Done", "Erledigt"), "aborted": t("Stopped", "Abgebrochen"), "fault": t("Driver fault", "Treiberfehler"),
           "locked": t("Locked", "Gesperrt"), "supply_missing": t("No 24 V supply", "Keine 24-V-Versorgung"),
           "supply_low": t("24 V supply too low", "24-V-Versorgung zu niedrig"), "heartbeat_lost": t("Released", "Losgelassen"),
           "max_duration": t("Maximum duration", "Maximaldauer")}
-PUMP_EVENTS = {"dose": t("Dose", "Dosierung"), "skip": t("Dose skipped", "Dosis übersprungen"), "prime": t("Priming", "Ansaugen"),
+PUMP_EVENTS = {"dose": t("Dose", "Dosierung"), "skip": t("Dose skipped", "Dosis übersprungen"), "prime": t("Tube filled", "Schlauch gefüllt"),
     "drain": t("Tube emptied", "Schlauch geleert"), "calib_run": t("Calibration run", "Kalibrierlauf"), "container": t("Container", "Behälter"), "calibration": t("Calibration applied", "Kalibrierung übernommen"),
     "tube": t("Pump tube", "Pumpenschlauch"), "alarm": t("Alarm", "Alarm"), "alarm_end": t("Alarm ended", "Alarm beendet"), "boost": t("Boost", "Boost"),
     "mode": t("Mode", "Betriebsart"), "schedule": t("Schedule", "Zeitplan"), "settings": t("Settings", "Einstellungen")}
@@ -117,7 +117,7 @@ CODES = {
  "dose_too_large": t("The amount is too large.", "Die Menge ist zu groß."),
  "measured_out_of_range": t("The measured amount is implausible (0.25 to 4 times the nominal value).", "Die gemessene Menge ist unplausibel (0,25- bis 4-facher Nennwert)."),
  "no_calibration_run": t("There is no finished calibration run.", "Es gibt keinen abgeschlossenen Kalibrierlauf."),
- "not_priming": t("The pump is not priming.", "Die Pumpe saugt gerade nicht an."),
+ "not_priming": t("Filling the tube has already stopped.", "Das Füllen des Schlauchs ist bereits beendet."),
  "not_draining": t("Emptying the tube has already stopped.", "Das Leeren des Schlauchs ist bereits beendet."),
  "collision_lock": t("A lock time to pump {pump} is running; possible from {retry}.", "Eine Sperrzeit zu Pumpe {pump} läuft; möglich ab {retry}."),
  "collision_lock_ask": t("A lock time to pump {pump} is running until {retry}. Choose with the option 'lock': queue (dose after it) or override (dose anyway).",
@@ -180,7 +180,7 @@ SERVICES = {
           {**DEV_FIELD, "amount": (t("Amount", "Menge"), t("Amount in ml.", "Menge in ml.")), **SPEED_F,
            "lock": (t("During a lock time", "Während einer Sperrzeit"), t("Only when the doser is set to ask: queue (dose when the lock time ends) or override (dose anyway).", "Nur wenn der Doser auf „Nachfragen“ steht: queue (nach der Sperrzeit dosieren) oder override (trotzdem dosieren)."))}),
  "stop": (t("Stop", "Stoppen"), t("Stops a pump. The doser stops one pump at a time; choose the doser itself together with a pump number.", "Stoppt eine Pumpe. Der Doser stoppt immer nur eine Pumpe; beim Doser selbst die Pumpennummer mit angeben."), DEV_FIELD),
- "prime": (t("Prime", "Ansaugen"), t("Fills the tube, at the pump's speed. With a duration it primes for that long; without one it primes while 'beat' keeps coming (hold to run).", "Füllt den Schlauch, mit der Geschwindigkeit der Pumpe. Mit Dauer saugt sie so lange an; ohne Dauer, solange 'beat' kommt (gedrückt halten)."),
+ "prime": (t("Fill the tube", "Schlauch füllen"), t("Fills the tube, at the pump's speed. With a duration for that long; without one while 'beat' keeps coming (hold to run).", "Füllt den Schlauch, mit der Geschwindigkeit der Pumpe. Mit Dauer so lange; ohne Dauer, solange 'beat' kommt (gedrückt halten)."),
           {**DEV_FIELD, "action": (t("Action", "Aktion"), t("start, beat (keep running) or stop.", "start, beat (weiterlaufen) oder stop.")),
            "duration": (t("Duration", "Dauer"), t("Seconds (the device stops at its own maximum).", "Sekunden (das Gerät stoppt bei seinem eigenen Maximum)."))}),
  "drain": (t("Empty the tube", "Schlauch leeren"), t("Runs the pump backwards, at its speed, and pumps the tube back into the container. With a duration for that long; without one while 'beat' keeps coming (hold to run).", "Lässt die Pumpe mit ihrer Geschwindigkeit rückwärts laufen und pumpt den Schlauch zurück in den Behälter. Mit Dauer so lange; ohne Dauer, solange 'beat' kommt (gedrückt halten)."),

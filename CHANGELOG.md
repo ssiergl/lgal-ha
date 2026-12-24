@@ -11,6 +11,13 @@ All notable changes to the Home Assistant integration. The format follows
 
 ## Unreleased – 0.7.1
 
+### Changed
+
+- Filling the tube is called the same everywhere, as in the device's web interface: the activity is
+  "Filling" instead of "Priming", the event "Tube filled", the action "Fill the tube". The state
+  `priming`, the event type `prime` and the action `lg_aquatic_life.prime` keep their names, so
+  automations stay as they are.
+
 ### Fixed
 
 - Cards, read only: the overview, a pump's card and the pages of the dashboard template called the

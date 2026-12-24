@@ -121,7 +121,7 @@
         "state": {
           "idle": "Bereit",
           "dosing": "Dosiert",
-          "priming": "Ansaugen",
+          "priming": "Füllt",
           "calibrating": "Kalibriert",
           "draining": "Leert"
         }
@@ -456,7 +456,7 @@
             "state": {
               "dose": "Dosierung",
               "skip": "Dosis übersprungen",
-              "prime": "Ansaugen",
+              "prime": "Schlauch gefüllt",
               "drain": "Schlauch geleert",
               "calib_run": "Kalibrierlauf",
               "container": "Behälter",
@@ -584,7 +584,7 @@
       "message": "Es gibt keinen abgeschlossenen Kalibrierlauf."
     },
     "err_not_priming": {
-      "message": "Die Pumpe saugt gerade nicht an."
+      "message": "Das Füllen des Schlauchs ist bereits beendet."
     },
     "err_not_draining": {
       "message": "Das Leeren des Schlauchs ist bereits beendet."
@@ -713,8 +713,8 @@
       }
     },
     "prime": {
-      "name": "Ansaugen",
-      "description": "Füllt den Schlauch, mit der Geschwindigkeit der Pumpe. Mit Dauer saugt sie so lange an; ohne Dauer, solange 'beat' kommt (gedrückt halten).",
+      "name": "Schlauch füllen",
+      "description": "Füllt den Schlauch, mit der Geschwindigkeit der Pumpe. Mit Dauer so lange; ohne Dauer, solange 'beat' kommt (gedrückt halten).",
       "fields": {
         "device_id": {
           "name": "Gerät",

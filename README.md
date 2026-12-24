@@ -19,8 +19,8 @@ history chart) plus a **dashboard template** that builds an overview and a page 
 They are registered as dashboard resources by the integration itself.
 
 Requires **Home Assistant 2026.10** or newer (pumps are child devices of the doser). Firmware 0.1.1 or
-newer brings the empty-container features (alarm, pause, amount since empty), draining, the boost
-preview and the lock policy "ask"; with older firmware those entities and options are left out.
+newer brings the empty-container features (alarm, pause, amount since empty), emptying the tube, the
+boost preview and the lock policy "ask"; with older firmware those entities and options are left out.
 
 ## Contents
 
@@ -61,7 +61,7 @@ Assistant configuration and restart.
 If the key is deleted or replaced on the device, Home Assistant asks for a new one (re-authentication).
 
 **Read only or control.** When adding a device you choose whether Home Assistant may *control* it
-(dose, stop, prime, calibrate, change schedules and settings, install firmware). Off is the default:
+(dose, stop, fill the tube, calibrate, change schedules and settings, install firmware). Off is the default:
 Home Assistant then only **reads** the device. Every value stays visible, the settings (mode, speed,
 daily limit, container size, …) appear as sensors instead of controls, the actions that change something
 are refused, and the cards show values only (the dashboard template leaves out the control cards).
@@ -113,7 +113,7 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 | Since empty | sensor | ml dosed (or skipped while paused) since the container was empty, 0 after refilling; doses as attribute (the device counts up to 255) |
 | Dosed today, Planned today, Total dosed | sensors | ml |
 | Next dose, Next dose amount | sensors | time stamp and ml (incl. boost share) |
-| Activity, Dose progress | sensors | idle / dosing / priming / draining / calibrating, live via WebSocket; `paused` while an empty container pauses the pump |
+| Activity, Dose progress | sensors | idle / dosing / filling (`priming`) / emptying (`draining`) / calibrating, live via WebSocket; `paused` while an empty container pauses the pump |
 | Last result | sensor | result of the last run (done, stopped, driver fault, locked, …) |
 | Last dose | sensor | time stamp: end of the last dose that delivered something, whatever started it (schedule, boost, by hand, API, MQTT); with doser firmware before 0.1.3 the start of the last scheduled dose or boost, unknown after a restart of the doser |
 | Skipped today | sensor | with the reason of the last skip |
@@ -200,8 +200,8 @@ response_variable: history
 
 ## Events
 
-Everything the device records in its history (doses, skipped doses, priming, draining, calibration,
-container, pump tube, alarms, boost, mode and schedule changes, system events) is
+Everything the device records in its history (doses, skipped doses, filling and emptying the tube,
+calibration, container, pump tube, alarms, boost, mode and schedule changes, system events) is
 
 - an **event entity** per pump and one per doser (usable as automation triggers in the UI), and
 - an event `lg_aquatic_life_event` on the event bus, with `device_id` (doser), `pump_device_id`,
@@ -316,7 +316,7 @@ arrange them yourself, e.g. in a sub view (`subview: true`) per pump.
 | `custom:lgal-doser-usage-card` | **Consumption**, like the device's *Usage* card: daily limit, last run (what, how much, result), dosed in total, pump tube hours with a wear bar; **fill** and **empty** the tube by holding a button; *Pump tube replaced* (resets the counter, then fill and calibrate). |
 | `custom:lgal-doser-schedule-card` | **Dosing schedule**: today's doses on a 24 h bar, the wizards *New schedule…*, *Adjust total amount…* and *Change number of doses…*, a summary, the active weekdays (tap to switch a day on or off) and *Edit…* for the full plan (daily amount spread over N doses or up to 24 single times; daily, weekdays or every N days; behaviour after a power cut). Changes stay a draft until *Save schedule*; the device checks the plan against the daily limit, the lock times and the run time of each dose, and a refusal is shown in the card. |
 | `custom:lgal-doser-boost-card` | **Boost**: extra amount over 1–30 days or the next 1–100 doses (days for a plan that runs every day, doses otherwise), with the device's preview of the doses it covers, the share per dose and its end; warns when a single dose would get it all or the daily limit is exceeded; a running boost shows the rest, end and doses left and can be ended. |
-| `custom:lgal-doser-calibration-card` | **Calibration wizard**: prime the tube, hold the outlet into a measuring cup, run the target amount, enter what is in the cup, apply or discard. |
+| `custom:lgal-doser-calibration-card` | **Calibration wizard**: fill the tube, hold the outlet into a measuring cup, run the target amount, enter what is in the cup, apply or discard. |
 | `custom:lgal-doser-pump-settings-card` | **Pump settings**: name, mode (automatic / manual only / off), speed, daily limit, what happens at an empty container (keep dosing / pause), warning and alarm thresholds in days, calibration reminder, and (when their entities are enabled) direction and anti-drip retract. Every change is applied at once. Container size, content and *Refilled* are in the pump overview, the pump tube in the consumption card. |
 
 ```yaml
@@ -412,7 +412,7 @@ frontend for the test bench and pytest-playwright for the browser tests.
 
 The tests start the firmware's device mock from a sibling checkout of [lgal-doser](https://github.com/ssiergl/lgal-doser) (`../lgal-doser` or `../lgal_doser`, or `LGAL_DOSER_REPO`)
 and run the integration in a real Home Assistant core: setup, child devices, dosing via the live
-connection, priming, calibration, schedules, boost, history events, translated errors, the config
+connection, filling the tube, calibration, schedules, boost, history events, translated errors, the config
 flow and re-authentication, the web interface in the sidebar; plus consistency checks of translations, icons, actions and the card file.
 
 Translations are generated: edit `tools/gen_translations.py` and run
