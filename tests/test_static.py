@@ -180,8 +180,10 @@ const add = (id, device, key, attributes = {}, state = "idle") => {
 add("sensor.alarm", "ctrl", "alarm", { doser: "aa:bb" }, "ok");
 add("sensor.p1", "dev1", "activity", { doser: "aa:bb", pump: 1 });
 add("sensor.p2", "dev2", "activity", { doser: "aa:bb", pump: 2 });
+add("text.p1_name", "dev1", "name", {}, ""); // a pump without a name
 add("text.p2_name", "dev2", "name", {}, "KH");
-const hass = { entities, states, devices: { ctrl: { name: "LGAL Doser" } }, locale: { language: "de" } };
+const devices = { ctrl: { name: "LGAL Doser" }, dev1: { name: "Pump 1" }, dev2: { name: "KH" } };
+const hass = { entities, states, devices, locale: { language: "de" } };
 const info = window.customStrategies.find((s) => s.type === "lgal-doser" && s.strategyType === "dashboard");
 if (!info) throw new Error("strategy not registered");
 defined.get("ll-strategy-dashboard-lgal-doser").generate({}, hass).then((r) => process.stdout.write(JSON.stringify(r)));
@@ -214,8 +216,10 @@ def test_dashboard_strategy_generates_pump_pages() -> None:
 def test_dashboard_strategy_read_only() -> None:
     script = STRATEGY_JS.replace('{ doser: "aa:bb" }, "ok"', '{ doser: "aa:bb", control: false }, "ok"')
     assert script != STRATEGY_JS
+    script = re.sub(r'add\("text\..*', "", script)  # read only there are no name entities: the devices carry the names
     out = subprocess.run(["node", "-e", script, str(BASE / "frontend" / CARD_FILES[0])], check=True, capture_output=True, text=True).stdout
-    overview, pump1, _pump2 = json.loads(out)["views"]
+    overview, pump1, pump2 = json.loads(out)["views"]
+    assert (pump1["title"], pump2["title"]) == ("Pump 1", "KH")
     assert all(c["type"] != "custom:lgal-doser-device-card" for s in overview["sections"] for c in s["cards"])
     assert [c["type"] for s in pump1["sections"] for c in s["cards"]] == ["custom:lgal-doser-pump-card", "custom:lgal-doser-history-card"]
 

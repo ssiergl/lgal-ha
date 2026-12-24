@@ -433,9 +433,13 @@ const attr = (hass, eid, key) => st(hass, eid)?.attributes?.[key];
 const isOn = (hass, eid) => val(hass, eid) === "on";
 const usable = (hass, eid) => { const s = st(hass, eid); return !!s && s.state !== "unavailable"; };
 
+/**
+ * The pump's own name. Without a usable name entity (there is none when the doser is read only) the
+ * pump's device carries the name, as everywhere in Home Assistant.
+ */
 function pumpName(hass, p) {
-  const name = val(hass, p.ents.name);
-  return name && name.trim() ? name.trim() : t(hass, "pump", { n: p.n });
+  const name = val(hass, p.ents.name) ?? hass.devices?.[p.device_id]?.name;
+  return (name || "").trim() || t(hass, "pump", { n: p.n });
 }
 
 function call(hass, service, data) {
@@ -743,7 +747,7 @@ class LgalBase extends HTMLElement {
     if (!this._config || !this._hass) return;
     const d = this.constructor.controls ? pickDoser(this._hass, this._config.device) : null;
     const readOnly = !!d && d.control === false;
-    const sig = JSON.stringify([langOf(this._hass), this._signature(), this._msg, this._busy, this._priming && this._priming.kind, readOnly]);
+    const sig = JSON.stringify([langOf(this._hass), this._title(), this._signature(), this._msg, this._busy, this._priming && this._priming.kind, readOnly]);
     if (!force && sig === this._sig) return;
     if (!force && this._typing()) { this._deferred = true; return; }
     this._deferred = false;
@@ -968,7 +972,10 @@ class LgalDoserCard extends LgalBase {
     const d = this._doser();
     if (!d) return "none";
     const parts = [];
-    for (const p of d.pumps.values()) for (const eid of Object.values(p.ents)) { const s = this._hass.states[eid]; parts.push(s && s.state, s && s.last_updated); }
+    for (const p of d.pumps.values()) {
+      parts.push(pumpName(this._hass, p)); // read only it comes from the device, not from an entity
+      for (const eid of Object.values(p.ents)) { const s = this._hass.states[eid]; parts.push(s && s.state, s && s.last_updated); }
+    }
     for (const eid of Object.values(d.ents)) { const s = this._hass.states[eid]; parts.push(s && s.state); }
     parts.push(Math.floor(Date.now() / 60000)); // "next" turns from a weekday into a time at midnight
     return parts.join("|");

@@ -60,12 +60,17 @@ def test_cards_read_only(page: Page, read_only: HomeAssistant) -> None:
 def test_dashboard_template_read_only(page: Page, read_only: HomeAssistant) -> None:
     page.goto(f"/{STRATEGY_DASHBOARD}/doser")
     expect(page.locator("lgal-doser-card .pump")).to_have_count(5)
+    # there is no name entity: the containers carry the pumps' names from their devices, as the history does
+    names = page.locator("lgal-doser-card .pump .name").all_inner_texts()
+    assert names[:2] == ["KH", "Calcium"], names
+    expect(page.locator("lgal-doser-history-card .legend button")).to_have_text(names)
     expect(page.locator("lgal-doser-history-card ha-card")).to_be_visible()
     expect(page.locator("lgal-doser-device-card")).to_have_count(0)
 
     # a pump's page: its values and history, no controls
     page.goto(f"/{STRATEGY_DASHBOARD}/pump-1")
     expect(page.locator("lgal-doser-pump-card ha-card")).to_be_visible()
+    expect(page.locator("lgal-doser-pump-card .pump .name")).to_have_text("KH")
     expect(page.locator("lgal-doser-history-card ha-card")).to_be_visible()
     for tag in CONTROL_CARDS:
         expect(page.locator(tag), tag).to_have_count(0)

@@ -8,3 +8,11 @@ All notable changes to the Home Assistant integration. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in
 `custom_components/lg_aquatic_life/manifest.json`. The versions up to 0.7.0 are described in their
 [releases](https://github.com/ssiergl/lgal-ha/releases).
+
+## Unreleased – 0.7.1
+
+### Fixed
+
+- Cards, read only: the overview, a pump's card and the pages of the dashboard template called the
+  pumps "Pump 1" to "Pump 5" instead of by their names. They show the names now, as with control,
+  and keep them while the doser cannot be reached.
