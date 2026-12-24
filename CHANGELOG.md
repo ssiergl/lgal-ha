@@ -28,3 +28,5 @@ All notable changes to the Home Assistant integration. The format follows
   the default.
 - Catch-up window after a power cut: the schedule card and the action `set_schedule` offered 0
   minutes, which the device refuses. Both take 1 to 1440 minutes now.
+- Device card: the display switch for the restart button was called "Stop buttons"; it is called
+  "Restart" now.

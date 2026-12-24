@@ -300,7 +300,7 @@ buttons, the calibration steps) always stay.
 | Boost | title, explanation, preview from the device |
 | Calibration | title, calibration status |
 | Pump settings | title, name, mode, speed, daily limit, container (at an empty container), warning thresholds, calibration reminder, advanced |
-| Device | title, stop / restart, LED night mode, lock times, firmware |
+| Device | title, restart, LED night mode, lock times, firmware |
 | History | title, choice of days, legend |
 
 ### Cards for one pump
