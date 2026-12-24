@@ -19,3 +19,5 @@ All notable changes to the Home Assistant integration. The format follows
 - Pump settings card: with a warning or alarm threshold of its own, the hint below it called the
   pump's own number the default ("0 = default (20)"). The number is given only while the pump uses
   the default.
+- Catch-up window after a power cut: the schedule card and the action `set_schedule` offered 0
+  minutes, which the device refuses. Both take 1 to 1440 minutes now.

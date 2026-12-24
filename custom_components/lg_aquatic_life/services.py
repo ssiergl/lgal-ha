@@ -86,7 +86,7 @@ SCHEMAS: dict[str, vol.Schema] = {
             vol.Optional("every"): vol.All(vol.Coerce(int), vol.Range(min=1, max=30)),
             vol.Optional("anchor"): cv.date,
             vol.Optional("power_loss"): vol.In(["skip_missed", "catch_up_window"]),
-            vol.Optional("catch_up_min"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
+            vol.Optional("catch_up_min"): vol.All(vol.Coerce(int), vol.Range(min=1, max=1440)),
         }
     ),
     "start_boost": vol.Schema(

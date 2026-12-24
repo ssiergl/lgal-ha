@@ -894,7 +894,7 @@
         },
         "catch_up_min": {
           "name": "Nachholfenster",
-          "description": "Minuten, in denen verpasste Dosen nachgeholt werden."
+          "description": "Minuten, in denen verpasste Dosen nachgeholt werden (1–1440)."
         }
       }
     },

@@ -894,7 +894,7 @@
         },
         "catch_up_min": {
           "name": "Catch-up window",
-          "description": "Minutes in which missed doses are caught up."
+          "description": "Minutes in which missed doses are caught up (1–1440)."
         }
       }
     },

@@ -208,7 +208,7 @@ SERVICES = {
            "every": (t("Every N days", "Alle N Tage"), t("Interval in days (days: interval).", "Abstand in Tagen (days: interval).")),
            "anchor": (t("Start date", "Startdatum"), t("First day of the interval.", "Erster Tag des Intervalls.")),
            "power_loss": (t("After a power cut", "Nach Stromausfall"), t("skip_missed or catch_up_window.", "skip_missed oder catch_up_window.")),
-           "catch_up_min": (t("Catch-up window", "Nachholfenster"), t("Minutes in which missed doses are caught up.", "Minuten, in denen verpasste Dosen nachgeholt werden."))}),
+           "catch_up_min": (t("Catch-up window", "Nachholfenster"), t("Minutes in which missed doses are caught up (1–1440).", "Minuten, in denen verpasste Dosen nachgeholt werden (1–1440)."))}),
  "start_boost": (t("Start boost", "Boost starten"), t("Doses an extra amount spread over days or over the next scheduled doses.", "Dosiert eine Zusatzmenge verteilt über Tage oder die nächsten geplanten Dosen."),
           {**DEV_FIELD, "amount": (t("Amount", "Menge"), t("Extra amount in ml.", "Zusatzmenge in ml.")),
            "days": (t("Days", "Tage"), t("Spread over 1–30 days.", "Verteilt über 1–30 Tage.")), "doses": (t("Doses", "Dosen"), t("Spread over the next 1–100 doses.", "Verteilt über die nächsten 1–100 Dosen."))}),

@@ -147,7 +147,7 @@ set_schedule:
     catch_up_min:
       required: false
       selector:
-        number: { min: 0, max: 1440, unit_of_measurement: min, mode: box }
+        number: { min: 1, max: 1440, unit_of_measurement: min, mode: box }
     schedule:
       required: false
       selector:

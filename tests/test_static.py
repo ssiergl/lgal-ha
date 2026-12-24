@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import voluptuous as vol
 import yaml
 
 from custom_components.lg_aquatic_life.const import CARD_FILES, VERSION
@@ -119,6 +120,18 @@ def test_actions_yaml_translations_icons_schemas_agree() -> None:
         schema_fields = {str(k) for k in SCHEMAS[name].schema}
         assert fields == schema_fields, f"{name}: yaml {fields ^ schema_fields}"
         assert fields == set(en[name].get("fields", {})), f"{name}: translation fields"
+
+
+def test_catch_up_window_is_1_to_1440_minutes() -> None:
+    """As on the device, in the action and in its form."""
+    schema = SCHEMAS["set_schedule"]
+    for minutes in (1, 1440):
+        assert schema({"device_id": "x", "catch_up_min": minutes})["catch_up_min"] == minutes
+    for minutes in (0, 1441):
+        with pytest.raises(vol.Invalid):
+            schema({"device_id": "x", "catch_up_min": minutes})
+    number = _services_yaml()["set_schedule"]["fields"]["catch_up_min"]["selector"]["number"]
+    assert (number["min"], number["max"]) == (1, 1440)
 
 
 def test_error_codes_are_translated() -> None:
@@ -295,6 +308,14 @@ def test_threshold_hint_names_the_default_only_when_known(own: int, in_force: in
         "warn_days": [own, {"min": 0, "max": 60}], "low_days": [own, {"min": 0, "max": 60}],
     })
     assert re.findall(r"<small>(0 = default[^<]*)</small>", body) == [hint, hint]
+
+
+@NEEDS_NODE
+@pytest.mark.parametrize(("minutes", "problems"), [(0, ["Catch up: 1–1440 min"]), (1, []), (1440, []), (1441, ["Catch up: 1–1440 min"])])
+def test_schedule_card_checks_the_catch_up_window(minutes: int, problems: list[str]) -> None:
+    schedule = {"times": [{"time": "09:00", "ml": 1}], "power_loss": "catch_up_window", "catch_up_min": 30}
+    js = f"(card) => card._problems({{ ...card._fromState(card._pump()), catch_up_min: {minutes} }})"
+    assert _card("lgal-doser-schedule-card", {"schedule": ["times", schedule]}, js) == problems
 
 
 def test_brand_images() -> None:

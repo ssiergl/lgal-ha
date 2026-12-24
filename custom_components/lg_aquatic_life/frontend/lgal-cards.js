@@ -105,7 +105,7 @@ const TEXTS = {
     splitEven: "= {n}× {ml} ml", splitMixed: "= {a}× {ma} ml + {b}× {mb} ml",
     pCount: "Number of doses: 1–{max}", pTime: "Invalid time", pEnd: "The last dose must be after the first",
     pAmount: "At least 0.02 ml per dose", pDup: "Two doses at the same time", pWeekdays: "Choose at least one weekday",
-    pEvery: "Every 1–30 days", pAnchor: "Invalid start date", pCatch: "Catch up: 0–1440 min", needsDoses: "Add a dose first.",
+    pEvery: "Every 1–30 days", pAnchor: "Invalid start date", pCatch: "Catch up: 1–1440 min", needsDoses: "Add a dose first.",
     todayBar: "Today on the device: {ml} ml", draftBar: "Draft: {ml} ml per day",
     // boost
     boostTitle: "Boost", boostRunning: "Boost running: {rest} of {total} ml left", boostEnd: "ends {when}",
@@ -237,7 +237,7 @@ const TEXTS = {
     splitEven: "= {n}× {ml} ml", splitMixed: "= {a}× {ma} ml + {b}× {mb} ml",
     pCount: "Anzahl Dosierungen: 1–{max}", pTime: "Ungültige Uhrzeit", pEnd: "Die letzte Dosis muss nach der ersten liegen",
     pAmount: "Mindestens 0,02 ml pro Dosis", pDup: "Zwei Dosierungen zur selben Uhrzeit", pWeekdays: "Mindestens einen Wochentag wählen",
-    pEvery: "Alle 1–30 Tage", pAnchor: "Ungültiges Startdatum", pCatch: "Nachholen: 0–1440 min", needsDoses: "Zuerst eine Dosierung anlegen.",
+    pEvery: "Alle 1–30 Tage", pAnchor: "Ungültiges Startdatum", pCatch: "Nachholen: 1–1440 min", needsDoses: "Zuerst eine Dosierung anlegen.",
     todayBar: "Heute am Gerät: {ml} ml", draftBar: "Entwurf: {ml} ml pro Tag",
     boostTitle: "Boost", boostRunning: "Boost läuft: noch {rest} von {total} ml", boostEnd: "endet {when}",
     boostDosesLeft: "noch {n} Dosen, je ≈ {ml} ml extra", boostToday: "davon heute {ml} ml", boostPaused: "Pausiert – die Pumpe steht nicht auf Automatisch.",
@@ -1635,7 +1635,7 @@ class LgalDoserScheduleCard extends LgalBase {
       ml: a.ml ?? 10, count: a.count ?? 4, start: a.start || "08:00", end: a.end || "20:00",
       times: (a.times && a.times.length ? a.times : [{ time: "09:00", ml: 1 }]).map((x) => ({ time: x.time, ml: x.ml })),
       days: { mode: "daily", weekdays: [...WEEKDAYS], every: 2, anchor: localDate(), ...(a.days || {}) },
-      power_loss: a.power_loss || "skip_missed", catch_up_min: a.catch_up_min ?? 60,
+      power_loss: a.power_loss || "skip_missed", catch_up_min: a.catch_up_min || 60,
     };
   }
 
@@ -1674,7 +1674,7 @@ class LgalDoserScheduleCard extends LgalBase {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d.days.anchor || "")) out.push(this.t("pAnchor"));
       }
       const cu = Number(d.catch_up_min);
-      if (d.power_loss === "catch_up_window" && (!Number.isInteger(cu) || cu < 0 || cu > 1440)) out.push(this.t("pCatch"));
+      if (d.power_loss === "catch_up_window" && (!Number.isInteger(cu) || cu < 1 || cu > 1440)) out.push(this.t("pCatch"));
     }
     return out;
   }
@@ -1913,7 +1913,7 @@ class LgalDoserScheduleCard extends LgalBase {
         }
         body += `<div class="section">${esc(this.t("afterPowerCut"))}</div>`;
         body += chips("pl", d.power_loss, [["skip_missed", this.t("skipMissedLong")], ["catch_up_window", this.t("catchUpLong")]]).replace('class="chips"', 'class="chips left"');
-        if (d.power_loss === "catch_up_window") body += row(this.t("catchUpWithin"), `<input class="short" type="number" min="0" max="1440" step="1" data-f="catch" value="${esc(d.catch_up_min)}"><span class="unit">min</span>`);
+        if (d.power_loss === "catch_up_window") body += row(this.t("catchUpWithin"), `<input class="short" type="number" min="1" max="1440" step="1" data-f="catch" value="${esc(d.catch_up_min)}"><span class="unit">min</span>`);
       }
       return `<div class="dtitle">${esc(this.t("editTitle"))}</div><div class="dbody">${body}</div>${foot(false)}`;
     }
