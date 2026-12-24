@@ -265,9 +265,10 @@ strategy:
 One graduated container per pump with the level in %, an ml scale, the amount left, the range in whole
 days ("< 1 day" while some is left; yellow/red below the pump's warning and alarm thresholds), an
 empty container in red with "Empty · x ml dosed since" (or *skipped* when the pump pauses, then also
-a *Paused* chip), today's progress, the next dose (highlighted with a boost share), the running dose
-with progress and a stop button, and small icons for alarms, warnings and boost. A tap opens the
-pump's page (`navigation_path`); without one the more-info dialog of the pump's activity.
+a *Paused* chip), today's progress, the next dose (highlighted with a boost share), and small icons
+for a running pump, alarms, warnings and boost. A tap opens the pump's page (`navigation_path`);
+without one the more-info dialog of the pump's activity. Progress and stop of a dose by hand are on
+that page, in the manual dosing card.
 
 The pumps sit side by side as the card's width allows: all in one row (a desktop), else two per row
 (a tablet: 2, 2 and 1), and one per row on a phone or in a browser window up to about 500 px.
@@ -292,7 +293,7 @@ buttons, the calibration steps) always stay.
 
 | Card | Switches |
 |---|---|
-| Overview | max. pumps per row, alarms and warnings, icons, operating mode and *Paused*, stop buttons, ml scale, amount left, range, today, next dose |
+| Overview | max. pumps per row, alarms and warnings, icons, operating mode and *Paused*, ml scale, amount left, range, today, next dose |
 | Pump overview | title, alarms and warnings, container, *Refilled* and *Edit*, values: dosing / container / pump |
 | Manual dosing | title, speed, dosed today and daily limit, ask before dosing (`confirm`) |
 | Consumption | title, daily limit, last run, dosed in total, pump tube (with *Pump tube replaced*), fill, empty |

@@ -6,7 +6,7 @@
     open http://127.0.0.1:8123         # user "dev", password "dev-password" (test values only)
 
 The first start onboards HA, adds the mock doser (API key not checked by the mock) and creates
-the dashboard "LGAL" with all three cards. Ctrl+C stops both. Needs a Python with
+the dashboard "LGAL" from the dashboard template. Ctrl+C stops both. Needs a Python with
 homeassistant and home-assistant-frontend installed (run it with that interpreter) and the
 lgal-doser checkout next to this repository (or LGAL_DOSER_REPO).
 """
