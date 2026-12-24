@@ -9,7 +9,7 @@ All notable changes to the Home Assistant integration. The format follows
 `custom_components/lg_aquatic_life/manifest.json`. The versions up to 0.7.0 are described in their
 [releases](https://github.com/ssiergl/lgal-ha/releases).
 
-## Unreleased – 0.7.1
+## 0.7.1 – 2026-12-24
 
 ### Changed
 

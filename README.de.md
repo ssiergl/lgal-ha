@@ -239,7 +239,7 @@ als Dashboard-Ressource ein (Speichermodus). Im YAML-Modus die Ressource selbst 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.7.0
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.7.1
       type: module
 ```
 
