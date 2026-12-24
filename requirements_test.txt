@@ -6,6 +6,10 @@
 pytest-homeassistant-custom-component==0.13.375
 home-assistant-frontend==20260930.5
 pytest-playwright==0.10.0
+# the versions of Home Assistant 2026.10.4 (its package_constraints.txt): the test plugin patches a
+# function of habluetooth that newer versions do not have, and pip would take the newest
+habluetooth==7.1.2
+bluetooth-auto-recovery==1.6.4
 
 # installed by Home Assistant itself on the first start of the test bench (onboarding's integrations,
 # assist); pinned so the bench works where that install does not happen (GitHub Actions)
