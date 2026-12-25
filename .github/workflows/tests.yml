@@ -26,15 +26,15 @@ jobs:
     steps:
       - name: Debian packages (git for the submodules of lgal-doser, a compiler for pymicro-vad and pyspeex-noise, node for the card tests)
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates build-essential nodejs
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: lgal_ha
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ssiergl/lgal-doser
           path: lgal_doser
           submodules: true  # the mock reads lgal-core (settings.h)
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/pip
           key: pip-trixie-${{ hashFiles('lgal_ha/requirements_test.txt') }}
@@ -52,15 +52,15 @@ jobs:
     steps:
       - name: Debian packages (git for the submodules of lgal-doser, a compiler for pymicro-vad and pyspeex-noise)
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates build-essential
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: lgal_ha
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ssiergl/lgal-doser
           path: lgal_doser
           submodules: true  # the mock reads lgal-core (settings.h)
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/pip
           key: pip-trixie-${{ hashFiles('lgal_ha/requirements_test.txt') }}
