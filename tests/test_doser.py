@@ -206,7 +206,8 @@ async def test_failed_dose_raises_an_alarm_until_one_succeeds(hass: HomeAssistan
             last, dose = hass.states.get(result), hass.states.get(alarm)
             return (last.state, last.attributes["fault"], dose.state, dose.attributes["reason"]) == expected
 
-        assert await _wait_for(ended), (hass.states.get(result), hass.states.get(alarm))
+        # the push brings the result at once, the alarm comes with the next query: Home Assistant may hold it back for 10 s
+        assert await _wait_for(ended, timeout=15), (hass.states.get(result), hass.states.get(alarm))
 
     def conditions():
         return [c for c in coordinator.device_alarms()["conditions"] if c.startswith("pump1_")]
