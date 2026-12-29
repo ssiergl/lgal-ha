@@ -20,7 +20,8 @@ They are registered as dashboard resources by the integration itself.
 
 Requires **Home Assistant 2026.10** or newer (pumps are child devices of the doser). Firmware 0.1.1 or
 newer brings the empty-container features (alarm, pause, amount since empty), emptying the tube, the
-boost preview and the lock policy "ask"; with older firmware those entities and options are left out.
+boost preview and the lock policy "ask", 0.1.8 or newer the alarm of a dose that failed or was missed;
+with older firmware those entities and options are left out.
 
 ## Contents
 
@@ -114,7 +115,7 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 | Dosed today, Planned today, Total dosed | sensors | ml |
 | Next dose, Next dose amount | sensors | time stamp and ml (incl. boost share) |
 | Activity, Dose progress | sensors | idle / dosing / filling (`priming`) / emptying (`draining`) / calibrating, live via WebSocket; `paused` while an empty container pauses the pump |
-| Last result | sensor | result of the last run (done, stopped, driver fault, locked, …) |
+| Last result | sensor | result of the last run (done, stopped, driver fault, locked, interrupted by a power cut, …); the cause of a driver fault as attribute `fault` (e.g. `motor_open`: no motor connected) |
 | Last dose | sensor | time stamp: end of the last dose that delivered something, whatever started it (schedule, boost, by hand, API, MQTT); with doser firmware before 0.1.3 the start of the last scheduled dose or boost, unknown after a restart of the doser |
 | Skipped today | sensor | with the reason of the last skip |
 | Boost remaining | sensor | ml, with the boost details as attributes |
@@ -122,6 +123,7 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 | Calibration, Calibrated at | sensors | ml per revolution |
 | Pump tube hours, Pump tube wear | sensors | the worn tube in the pump head |
 | Running, Container empty, Container almost empty, Container running low, Driver fault, Daily limit reached, Calibration due, Pump tube worn, Boost, Calibration waiting for measurement | binary sensors | *Container empty* is a critical alarm (red LED) at 0 ml, together with *almost empty*; both end with a refill |
+| Dose alarm | binary sensor | firmware 0.1.8 or newer: a dose failed or was missed, until one runs again, or the pump driver does not answer. The `reason` and the `level` (`critical` = red LED, `warning` = yellow) are attributes |
 | Mode | select | automatic / manual only / off |
 | Schedule | switch | automatic ↔ manual only |
 | Speed, Direction, Retract | selects | direction and retract disabled by default |

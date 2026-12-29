@@ -318,6 +318,39 @@ def test_schedule_card_checks_the_catch_up_window(minutes: int, problems: list[s
     assert _card("lgal-doser-schedule-card", {"schedule": ["times", schedule]}, js) == problems
 
 
+def _alerts(pump: dict) -> list[str]:
+    body = _card("lgal-doser-pump-card", pump)
+    return [f"{level}: {text}" for level, text in re.findall(r'<div class="alert (err|warn)">([^<]*)</div>', body)]
+
+
+@NEEDS_NODE
+@pytest.mark.parametrize(("alarm", "others", "alerts"), [
+    (None, {}, []),
+    (("critical", "supply_missing"), {}, ["err: Dose failed: supply_missing"]),
+    (("critical", "driver_unavailable"), {}, ["err: driver_unavailable"]),
+    (("warning", "missed"), {}, ["warn: Dose failed: missed"]),
+    # nothing twice: the last run ended with this fault, the only skipped dose of today
+    (("critical", "fault"), {"driver_fault": ["on", {}]}, ["err: Driver fault in the last run"]),
+    (("critical", "supply_low"), {"driver_fault": ["on", {}]}, ["err: Driver fault in the last run", "err: Dose failed: supply_low"]),
+    (("warning", "missed"), {"skipped_today": [1, {"last_reason": "missed"}]}, ["warn: Dose failed: missed"]),
+    (("warning", "missed"), {"skipped_today": [2, {"last_reason": "missed"}]}, ["warn: Dose failed: missed", "warn: 2 dose(s) skipped today"]),
+    (("warning", "missed"), {"skipped_today": [1, {"last_reason": "daily_limit"}]}, ["warn: Dose failed: missed", "warn: 1 dose(s) skipped today"]),
+    (None, {"driver_fault": ["on", {}], "last_result": ["fault", {"fault": "motor_open"}]}, ["err: Motor not connected in the last run"]),
+    # one message for the container
+    (None, {"container_low": ["on", {}], "container_warning": ["on", {}], "tube_worn": ["on", {}]}, ["warn: Container almost empty", "warn: Pump tube worn"]),
+])
+def test_pump_card_names_a_failed_dose(alarm: tuple[str, str] | None, others: dict, alerts: list[str]) -> None:
+    level, reason = alarm or (None, None)
+    assert _alerts({"dose_alarm": ["on" if alarm else "off", {"level": level, "reason": reason}], **others}) == alerts
+
+
+@NEEDS_NODE
+@pytest.mark.parametrize(("fault", "text"), [("motor_open", "Dose · 0 ml · Motor not connected"), (None, "Dose · 0 ml · fault")])
+def test_last_run_names_a_missing_motor(fault: str | None, text: str) -> None:
+    last = ["fault", {"activity": "dosing", "done_ml": 0, "fault": fault}]
+    assert _card("lgal-doser-usage-card", {"last_result": last}, "(card) => card._lastRun(card._pump())") == text
+
+
 def test_brand_images() -> None:
     for name in ("icon.png", "icon@2x.png", "logo.png", "logo@2x.png"):
         data = (BASE / "brand" / name).read_bytes()

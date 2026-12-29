@@ -139,7 +139,8 @@
           "supply_missing": "No 24 V supply",
           "supply_low": "24 V supply too low",
           "heartbeat_lost": "Released",
-          "max_duration": "Maximum duration"
+          "max_duration": "Maximum duration",
+          "interrupted": "Interrupted (device off)"
         }
       },
       "last_dose": {
@@ -289,6 +290,37 @@
       },
       "driver_fault": {
         "name": "Driver fault"
+      },
+      "dose_alarm": {
+        "name": "Dose alarm",
+        "state_attributes": {
+          "level": {
+            "name": "Level",
+            "state": {
+              "critical": "Alarm",
+              "warning": "Warning"
+            }
+          },
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "fault": "Driver fault",
+              "driver_unavailable": "Pump driver does not answer",
+              "supply_missing": "No 24 V supply",
+              "supply_low": "24 V supply too low",
+              "time_invalid": "No valid time",
+              "missed": "Device was off",
+              "interrupted": "Interrupted (device off)",
+              "collision_lock": "Lock time",
+              "delay_timeout": "Waited too long",
+              "locked": "Locked (update)",
+              "pump_busy": "Pump busy",
+              "dose_too_small": "Dose too small",
+              "dose_too_large": "Dose too large",
+              "other": "Other"
+            }
+          }
+        }
       },
       "daily_limit_reached": {
         "name": "Daily limit reached"

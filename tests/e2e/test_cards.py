@@ -251,6 +251,17 @@ def test_a_run_shows_only_in_the_card_that_runs_it(page: Page, ha: HomeAssistant
     expect(calib.locator(".status")).to_have_count(0, timeout=10000)
 
 
+def test_a_failed_dose_stays_with_its_reason(page: Page, ha: HomeAssistant) -> None:
+    """The mock's pump 2 had a driver fault in its last dose. After a good run that is no dose the device keeps
+    the alarm, and the card names the reason in the user's language."""
+    ha.show(page, [{"type": "custom:lgal-doser-pump-card", "pump": 2}])
+    device = page.evaluate("() => { const c = document.querySelector('home-assistant').hass; return Object.values(c.entities)"
+                           ".find((e) => c.states[e.entity_id]?.attributes.pump === 2).device_id; }")
+    ha.rest("POST", "/api/services/lg_aquatic_life/prime", {"device_id": device, "action": "start", "duration": 0.5})
+    alert = page.locator("lgal-doser-pump-card .alert.err")
+    expect(alert.filter(has_text=re.compile("^(Dose failed: Driver fault|Dosis ausgefallen: Treiberfehler)$"))).to_have_count(1, timeout=10000)
+
+
 # -- 5. from the overview to a pump page and back ------------------------------------------------
 
 

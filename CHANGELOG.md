@@ -9,6 +9,20 @@ All notable changes to the Home Assistant integration. The format follows
 `custom_components/lg_aquatic_life/manifest.json`. The versions up to 0.7.0 are described in their
 [releases](https://github.com/ssiergl/lgal-ha/releases).
 
+## Unreleased – 0.7.2
+
+### Added
+
+- *Dose alarm* of each pump, with doser firmware 0.1.8 or newer: on when a dose failed or was missed,
+  until one runs again, and while the pump driver does not answer, with the reason. *Alarm* and
+  *Warning* of the doser follow it like the status LED does, and the cards name the reason.
+- *Warning* also tells, like the LED, that the memory of the clock module does not answer, and so does
+  the overview card.
+- A run that a power cut ended has the last result "Interrupted", and the cards name a motor that is
+  not connected instead of a driver fault.
+- Attributes: `fault` of *Last result* (the cause of a driver fault) and `limited` of *Boost
+  remaining* (the daily limit takes some of the boost).
+
 ## 0.7.1 – 2026-12-24
 
 ### Changed

@@ -171,6 +171,12 @@
       "driver_fault": {
         "default": "mdi:engine-off-outline"
       },
+      "dose_alarm": {
+        "default": "mdi:eyedropper",
+        "state": {
+          "on": "mdi:eyedropper-off"
+        }
+      },
       "daily_limit_reached": {
         "default": "mdi:speedometer"
       },

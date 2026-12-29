@@ -32,7 +32,9 @@ from .descriptions import (
 from .doser import DEVICE_EVENT_KINDS, MODES, PUMP_EVENT_KINDS, TIERS, utc_dt
 
 ML = UnitOfVolume.MILLILITERS
-RESULTS = ["success", "aborted", "fault", "locked", "supply_missing", "supply_low", "heartbeat_lost", "max_duration"]
+RESULTS = [
+    "success", "aborted", "fault", "locked", "supply_missing", "supply_low", "heartbeat_lost", "max_duration", "interrupted",
+]
 ACTIVITIES = ["idle", "dosing", "priming", "calibrating", "draining"]
 ON_EMPTY = ["continue", "pause"]  # what the pump does at an empty container (firmware 0.1.1)
 
@@ -94,6 +96,7 @@ def _last_attrs(c, n: int) -> dict[str, Any]:
         "target_ml": last.get("target_ml"),
         "done_ml": last.get("done_ml"),
         "at": utc_dt(last.get("at")),
+        "fault": last.get("fault"),  # what ended a run with the result "fault", e.g. motor_open
     }
 
 
@@ -153,7 +156,7 @@ def _boost(c, n: int) -> dict[str, Any] | None:
 
 def _boost_attrs(c, n: int) -> dict[str, Any]:
     b = _boost(c, n) or {}
-    out = {k: b.get(k) for k in ("active", "total_ml", "days", "doses", "doses_left", "per_dose_ml", "today_ml", "start_local", "end_local")}
+    out = {k: b.get(k) for k in ("active", "total_ml", "days", "doses", "doses_left", "per_dose_ml", "today_ml", "limited", "start_local", "end_local")}
     out["end"] = utc_dt(b.get("end_utc"))
     return out
 
@@ -435,6 +438,12 @@ BINARY_SENSORS = (
     LgalBinarySensorDescription(
         key="driver_fault", translation_key="driver_fault", pump=True, device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda c, n: c.pump_alarms(n)["driver_fault"],
+    ),
+    LgalBinarySensorDescription(
+        key="dose_alarm", translation_key="dose_alarm", pump=True, device_class=BinarySensorDeviceClass.PROBLEM,
+        exists_fn=lambda c, n: "dose_alarm" in c.status(n),  # firmware 0.1.8 and newer
+        value_fn=lambda c, n: bool(c.dose_alarm(n)),
+        attrs_fn=lambda c, n: {"level": c.dose_alarm(n).get("level"), "reason": c.dose_alarm(n).get("reason")},
     ),
     LgalBinarySensorDescription(
         key="daily_limit_reached", translation_key="daily_limit_reached", pump=True, device_class=BinarySensorDeviceClass.PROBLEM,

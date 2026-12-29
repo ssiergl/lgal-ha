@@ -61,10 +61,11 @@ const TEXTS = {
     // overview
     lastsDays: "lasts {n} days", lastsDay1: "lasts 1 day", lastsLess: "lasts < 1 day", today: "today {done} / {target} ml", next: "next: {when}", noNext: "no dose planned",
     notTracked: "container not tracked", liveDown: "Live connection lost", supply_problem: "24 V supply missing or too low",
-    clock_problem: "Clock not set", boostOn: "Boost running",
+    clock_problem: "Clock not set", eeprom_fault: "Memory of the clock module does not answer", boostOn: "Boost running",
     auto: "Automatic", manual_only: "Manual only", disabled: "Off",
     dosing: "Dosing", priming: "Filling", draining: "Emptying", calibrating: "Calibration run", paused: "Paused",
-    driver_fault: "Driver fault in the last run", daily_limit_reached: "Daily limit reached",
+    driver_fault: "Driver fault in the last run", motor_open: "Motor not connected in the last run", daily_limit_reached: "Daily limit reached",
+    doseFailed: "Dose failed: {reason}",
     container_empty: "Container empty", emptyPaused: "Container empty – the pump pauses until it is refilled",
     container_low: "Container almost empty", container_warning: "Container running low",
     emptyShort: "Empty", sinceContinue: "Empty · {ml} ml dosed since", sincePause: "Empty · {ml} ml skipped since",
@@ -128,7 +129,7 @@ const TEXTS = {
     calRate: "{v} ml per revolution",
     // consumption (like the device's own "Usage" card)
     usageTitle: "Consumption", lastRun: "Last run", totalDosed: "Dosed in total", lastNone: "–",
-    run_dosing: "Dose", run_priming: "Fill", run_calibrating: "Calibration", run_draining: "Empty",
+    run_dosing: "Dose", run_priming: "Fill", run_calibrating: "Calibration", run_draining: "Empty", run_motor_open: "Motor not connected",
     holdHint: "Runs while you hold the button (at most 60 s). To empty, take the tube end out of the aquarium first.",
     tubeReset: "Pump tube replaced", tubeResetOk: "Pump tube counter reset – please fill and calibrate again.",
     // container in the overview
@@ -195,10 +196,11 @@ const TEXTS = {
     cancel: "Abbrechen", close: "Schließen", apply: "Übernehmen", ml: "ml", min: "min", stop: "Stopp",
     lastsDays: "reicht noch {n} Tage", lastsDay1: "reicht noch 1 Tag", lastsLess: "reicht noch < 1 Tag", today: "heute {done} / {target} ml", next: "nächste: {when}", noNext: "keine Dosis geplant",
     notTracked: "Behälter nicht verfolgt", liveDown: "Live-Verbindung getrennt", supply_problem: "24-V-Versorgung fehlt oder zu niedrig",
-    clock_problem: "Uhrzeit nicht gestellt", boostOn: "Boost läuft",
+    clock_problem: "Uhrzeit nicht gestellt", eeprom_fault: "Speicher des Uhrenmoduls antwortet nicht", boostOn: "Boost läuft",
     auto: "Automatisch", manual_only: "Nur manuell", disabled: "Aus",
     dosing: "Dosiert", priming: "Füllt", draining: "Leert", calibrating: "Kalibrierlauf", paused: "Pausiert",
-    driver_fault: "Treiberfehler im letzten Lauf", daily_limit_reached: "Tageslimit erreicht",
+    driver_fault: "Treiberfehler im letzten Lauf", motor_open: "Motor im letzten Lauf nicht angeschlossen", daily_limit_reached: "Tageslimit erreicht",
+    doseFailed: "Dosis ausgefallen: {reason}",
     container_empty: "Behälter leer", emptyPaused: "Behälter leer – die Pumpe pausiert, bis er aufgefüllt ist",
     container_low: "Behälter fast leer", container_warning: "Behälter wird knapp",
     emptyShort: "Leer", sinceContinue: "Leer · seitdem {ml} ml dosiert", sincePause: "Leer · seitdem {ml} ml ausgelassen",
@@ -257,7 +259,7 @@ const TEXTS = {
     calMeasuredQ: "Wie viel ist im Messbecher?", calMeasured: "Gemessen", calApply: "Übernehmen", calDiscard: "Verwerfen",
     calRate: "{v} ml pro Umdrehung",
     usageTitle: "Verbrauch", lastRun: "Letzter Lauf", totalDosed: "Insgesamt dosiert", lastNone: "–",
-    run_dosing: "Dosis", run_priming: "Füllen", run_calibrating: "Kalibrierung", run_draining: "Leeren",
+    run_dosing: "Dosis", run_priming: "Füllen", run_calibrating: "Kalibrierung", run_draining: "Leeren", run_motor_open: "Motor nicht angeschlossen",
     holdHint: "Läuft, solange du die Taste hältst (höchstens 60 s). Zum Leeren vorher das Schlauchende aus dem Aquarium nehmen.",
     tubeReset: "Pumpenschlauch getauscht", tubeResetOk: "Pumpenschlauch-Zähler zurückgesetzt – bitte füllen und neu kalibrieren.",
     refillBtn: "Nachgefüllt", editContainer: "Ändern", containerEditTitle: "Behälter", contentNow: "Inhalt jetzt", save: "Speichern",
@@ -431,6 +433,8 @@ const st = (hass, eid) => (eid ? hass.states[eid] : undefined);
 const val = (hass, eid) => { const s = st(hass, eid); return s && !["unknown", "unavailable"].includes(s.state) ? s.state : null; };
 const attr = (hass, eid, key) => st(hass, eid)?.attributes?.[key];
 const isOn = (hass, eid) => val(hass, eid) === "on";
+/** An attribute in the user's language (the integration's translation), else its raw value. */
+const attrText = (hass, s, key) => (hass.formatEntityAttributeValue ? hass.formatEntityAttributeValue(s, key) : s.attributes[key]);
 const usable = (hass, eid) => { const s = st(hass, eid); return !!s && s.state !== "unavailable"; };
 
 /**
@@ -895,20 +899,32 @@ class LgalBase extends HTMLElement {
 
 // -- overview card -----------------------------------------------------------------------------
 
+/** The last run ended because no motor is connected (one of the driver faults). */
+const motorOpen = (hass, p) => attr(hass, p.ents.last_result, "fault") === "motor_open";
+
 function pumpProblems(hass, p, tr) {
   const e = p.ents;
   const c = containerOf(hass, p);
-  const errors = ["driver_fault", "daily_limit_reached"].filter((k) => isOn(hass, e[k])).map((k) => tr(k));
-  if (c.empty) errors.unshift(tr(c.paused || c.onEmpty === "pause" ? "emptyPaused" : "container_empty"));
+  const errors = [];
+  const warns = [];
+  if (c.empty) errors.push(tr(c.paused || c.onEmpty === "pause" ? "emptyPaused" : "container_empty"));
+  const fault = isOn(hass, e.driver_fault);
+  if (fault) errors.push(tr(motorOpen(hass, p) ? "motor_open" : "driver_fault"));
+  // the dose alarm, unless the driver fault of the last run says the same already
+  const alarm = isOn(hass, e.dose_alarm) ? st(hass, e.dose_alarm) : null;
+  const { level, reason } = alarm ? alarm.attributes : {};
+  if (alarm && !(fault && reason === "fault")) {
+    const why = attrText(hass, alarm, "reason");
+    (level === "critical" ? errors : warns).push(reason === "driver_unavailable" ? why : tr("doseFailed", { reason: why }));
+  }
+  if (isOn(hass, e.daily_limit_reached)) errors.push(tr("daily_limit_reached"));
   // one container message: empty before low before running low
-  const warns = ["container_low", "container_warning", "calibration_due", "tube_worn"].filter((k) => isOn(hass, e[k]));
-  const drop = (k) => { if (warns.includes(k)) warns.splice(warns.indexOf(k), 1); };
-  if (c.empty) { drop("container_low"); drop("container_warning"); }
-  if (warns.includes("container_low")) drop("container_warning");
-  const out = { errors, warns: warns.map((k) => tr(k)) };
+  const low = ["container_low", "container_warning"].find((k) => !c.empty && isOn(hass, e[k]));
+  for (const k of [low, "calibration_due", "tube_worn"]) if (k && isOn(hass, e[k])) warns.push(tr(k));
   const skipped = num(val(hass, e.skipped_today)) || 0;
-  if (skipped) out.warns.push(tr("skipped", { n: skipped }));
-  return out;
+  const told = alarm && skipped === 1 && attr(hass, e.skipped_today, "last_reason") === reason; // the only one of today
+  if (skipped && !told) warns.push(tr("skipped", { n: skipped }));
+  return { errors, warns };
 }
 
 class LgalDoserCard extends LgalBase {
@@ -989,6 +1005,7 @@ class LgalDoserCard extends LgalBase {
     const alerts = [];
     if (!this._on("show_alerts")) { /* hidden */ } else if (d.ents.live_connection && val(hass, d.ents.live_connection) === "off") alerts.push(this.t("liveDown"));
     if (this._on("show_alerts")) for (const k of ["supply_problem", "clock_problem"]) if (isOn(hass, d.ents[k])) alerts.push(this.t(k));
+    if (this._on("show_alerts") && (attr(hass, d.ents.warning, "conditions") || []).includes("eeprom_fault")) alerts.push(this.t("eeprom_fault"));
     // no "stop all": the device stops one pump at a time, as its web UI does (firmware 0.1.2)
     const top = alerts.length ? `<div class="top">
         ${alerts.map((a) => `<span class="warn-text"><ha-icon icon="mdi:alert"></ha-icon>${esc(a)}</span>`).join("")}
@@ -1547,7 +1564,7 @@ class LgalDoserUsageCard extends LgalBase {
     if (!s || result === null) return this.t("lastNone");
     const act = s.attributes.activity;
     const done = num(s.attributes.done_ml);
-    const resultText = hass.formatEntityState ? hass.formatEntityState(s) : result;
+    const resultText = motorOpen(hass, p) ? this.t("run_motor_open") : hass.formatEntityState ? hass.formatEntityState(s) : result;
     return [act ? this.t(`run_${act}`) : "", done !== null ? `${fmt(done, 2)} ml` : "", resultText].filter(Boolean).join(" · ");
   }
 

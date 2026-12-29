@@ -18,6 +18,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import slugify
 
+from custom_components.lg_aquatic_life.api import LgalApi
 from custom_components.lg_aquatic_life.const import DOMAIN
 
 MAC = "aabbcc001122"  # the mock's MAC AA:BB:CC:00:11:22
@@ -90,6 +91,11 @@ async def test_setup_devices_and_entities(hass: HomeAssistant, mock_device: str)
     assert hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_p2_driver_fault")).state == "on"
     alarm = hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_alarm"))
     assert alarm.state == "on" and "pump2_driver_fault" in alarm.attributes["conditions"]
+    # it was a dose: the device keeps an alarm for it until one succeeds
+    assert "pump2_dose_failed" in alarm.attributes["conditions"]
+    failed = hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_p2_dose_alarm"))
+    assert (failed.state, failed.attributes["level"], failed.attributes["reason"]) == ("on", "critical", "fault")
+    assert hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_p1_dose_alarm")).state == "off"
     assert hass.states.get(_eid(hass, "update", f"{MAC}_firmware")) is not None
     activity = hass.states.get(_eid(hass, "sensor", f"{MAC}_p1_activity"))
     assert activity.attributes["doser"] == MAC and activity.attributes["pump"] == 1
@@ -182,6 +188,88 @@ async def test_dose_via_action_and_live_push(hass: HomeAssistant, mock_device: s
 
     assert await _wait_for(stopped)
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_failed_dose_raises_an_alarm_until_one_succeeds(hass: HomeAssistant, mock_device: str) -> None:
+    entry = await _setup(hass, mock_device)
+    coordinator = entry.runtime_data.coordinator
+    assert await _wait_for(lambda: _true(coordinator.ws_connected))
+    result, alarm = _eid(hass, "sensor", f"{MAC}_p1_last_result"), _eid(hass, "binary_sensor", f"{MAC}_p1_dose_alarm")
+
+    async def dose_ends(motor_open: int, *expected):
+        async with aiohttp.ClientSession() as s, s.post(f"http://{mock_device}/mock/motor?open={motor_open}") as r:
+            assert r.status == 200
+        await hass.services.async_call(DOMAIN, "dose", {"device_id": coordinator.pump_device_ids[1], "amount": 0.2}, blocking=True)
+
+        async def ended():
+            await hass.async_block_till_done()
+            last, dose = hass.states.get(result), hass.states.get(alarm)
+            return (last.state, last.attributes["fault"], dose.state, dose.attributes["reason"]) == expected
+
+        assert await _wait_for(ended), (hass.states.get(result), hass.states.get(alarm))
+
+    def conditions():
+        return [c for c in coordinator.device_alarms()["conditions"] if c.startswith("pump1_")]
+
+    before = conditions()
+    await dose_ends(1, "fault", "motor_open", "on", "fault")
+    assert set(conditions()) - set(before) == {"pump1_driver_fault", "pump1_dose_failed"}
+    await dose_ends(0, "success", None, "off", None)
+    assert conditions() == before
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_live_push_forgets_the_fault_of_an_earlier_run(hass: HomeAssistant, mock_device: str) -> None:
+    entry = await _setup(hass, mock_device)
+    result = _eid(hass, "sensor", f"{MAC}_p1_last_result")
+    for last in ({"result": "fault", "fault": "motor_open", "at": 1000}, {"result": "success", "at": 2000}):
+        entry.runtime_data.coordinator._on_status_frame({"pumps": [{"pump": 1, "activity": "idle", "last": last}]})
+        state = hass.states.get(result)
+        assert (state.state, state.attributes["fault"]) == (last["result"], last.get("fault"))
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("status", "info", "condition", "critical"), [
+    ({"level": "critical", "reason": "supply_missing"}, {}, "pump1_dose_failed", True),
+    ({"level": "critical", "reason": "driver_unavailable"}, {}, "pump1_driver_unavailable", True),
+    ({"level": "warning", "reason": "missed"}, {}, "pump1_dose_missed", False),
+    (None, {"eeprom_ok": False}, "eeprom_fault", False),
+])
+async def test_alarm_and_warning_like_the_status_led(
+    hass: HomeAssistant, mock_device: str, status: dict | None, info: dict, condition: str, critical: bool
+) -> None:
+    entry = await _setup(hass, mock_device)
+    data = entry.runtime_data.coordinator.data
+    for pump in data.pumps.values():  # no other alarm
+        pump.update(last={}, container={}, tube={})
+    for n, pump in data.status.items():
+        pump["dose_alarm"] = status if n == 1 else None
+    data.info.update(info)
+    entry.runtime_data.coordinator.async_update_listeners()
+    assert hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_p1_dose_alarm")).state == ("on" if status else "off")
+    alarm, warning = (hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_{k}")) for k in ("alarm", "warning"))
+    assert (alarm.state, warning.state) == (("on", "off") if critical else ("off", "on"))
+    assert alarm.attributes["conditions"] == warning.attributes["conditions"] == [condition]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_firmware_without_dose_alarm(hass: HomeAssistant, mock_device: str) -> None:
+    """Before firmware 0.1.8 there is no such entity, and the other alarms stay as they were."""
+    get = LgalApi.get
+
+    async def older(self, path, **params):
+        answer = await get(self, path, **params)
+        if path == "/api/v1/schedule/status":
+            for pump in answer["pumps"]:
+                del pump["dose_alarm"]
+        return answer
+
+    with patch.object(LgalApi, "get", older):
+        entry = await _setup(hass, mock_device)
+        assert er.async_get(hass).async_get_entity_id("binary_sensor", DOMAIN, f"{MAC}_p2_dose_alarm") is None
+        alarm = hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_alarm"))
+        assert alarm.state == "on" and [c for c in alarm.attributes["conditions"] if c.startswith("pump2_d")] == ["pump2_driver_fault"]
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_dose_button_uses_amount(hass: HomeAssistant, mock_device: str) -> None:

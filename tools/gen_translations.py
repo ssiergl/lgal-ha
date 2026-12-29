@@ -12,11 +12,23 @@ ACTIVITY = {"idle": t("Idle", "Bereit"), "dosing": t("Dosing", "Dosiert"), "prim
 RESULT = {"success": t("Done", "Erledigt"), "aborted": t("Stopped", "Abgebrochen"), "fault": t("Driver fault", "Treiberfehler"),
           "locked": t("Locked", "Gesperrt"), "supply_missing": t("No 24 V supply", "Keine 24-V-Versorgung"),
           "supply_low": t("24 V supply too low", "24-V-Versorgung zu niedrig"), "heartbeat_lost": t("Released", "Losgelassen"),
-          "max_duration": t("Maximum duration", "Maximaldauer")}
+          "max_duration": t("Maximum duration", "Maximaldauer"), "interrupted": t("Interrupted (device off)", "Unterbrochen (Gerät aus)")}
 PUMP_EVENTS = {"dose": t("Dose", "Dosierung"), "skip": t("Dose skipped", "Dosis übersprungen"), "prime": t("Tube filled", "Schlauch gefüllt"),
     "drain": t("Tube emptied", "Schlauch geleert"), "calib_run": t("Calibration run", "Kalibrierlauf"), "container": t("Container", "Behälter"), "calibration": t("Calibration applied", "Kalibrierung übernommen"),
     "tube": t("Pump tube", "Pumpenschlauch"), "alarm": t("Alarm", "Alarm"), "alarm_end": t("Alarm ended", "Alarm beendet"), "boost": t("Boost", "Boost"),
     "mode": t("Mode", "Betriebsart"), "schedule": t("Schedule", "Zeitplan"), "settings": t("Settings", "Einstellungen")}
+# the dose alarm: how urgent it is and why a dose did not run
+DOSE_ALARM = {
+    "level": (t("Level", "Stufe"), {"critical": t("Alarm", "Alarm"), "warning": t("Warning", "Warnung")}),
+    "reason": (t("Reason", "Grund"), {
+        "fault": t("Driver fault", "Treiberfehler"), "driver_unavailable": t("Pump driver does not answer", "Pumpentreiber antwortet nicht"),
+        "supply_missing": t("No 24 V supply", "Keine 24-V-Versorgung"), "supply_low": t("24 V supply too low", "24-V-Versorgung zu niedrig"),
+        "time_invalid": t("No valid time", "Keine gültige Uhrzeit"), "missed": t("Device was off", "Gerät war aus"),
+        "interrupted": t("Interrupted (device off)", "Unterbrochen (Gerät aus)"), "collision_lock": t("Lock time", "Sperrzeit"),
+        "delay_timeout": t("Waited too long", "Zu lange gewartet"), "locked": t("Locked (update)", "Gesperrt (Update)"),
+        "pump_busy": t("Pump busy", "Pumpe beschäftigt"), "dose_too_small": t("Dose too small", "Dosis zu klein"),
+        "dose_too_large": t("Dose too large", "Dosis zu groß"), "other": t("Other", "Sonstiges")}),
+}
 DEVICE_EVENTS = {"system": t("System", "System"), "locks": t("Lock rules", "Sperrregeln"), "alarm": t("Alarm", "Alarm"), "alarm_end": t("Alarm ended", "Alarm beendet")}
 
 ENTITY = {
@@ -54,6 +66,7 @@ ENTITY = {
   "container_low": t("Container almost empty", "Behälter fast leer"),
   "container_warning": t("Container running low", "Behälter wird knapp"),
   "driver_fault": t("Driver fault", "Treiberfehler"),
+  "dose_alarm": (t("Dose alarm", "Dosis-Alarm"), None, DOSE_ALARM),
   "daily_limit_reached": t("Daily limit reached", "Tageslimit erreicht"),
   "calibration_due": t("Calibration due", "Kalibrierung fällig"),
   "tube_worn": t("Pump tube worn", "Pumpenschlauch verschlissen"),
@@ -304,13 +317,15 @@ def build(i):
         ent[platform] = {}
         for key, val in items.items():
             if isinstance(val[0], tuple):
-                name, states = val
+                name, states, *attributes = val
                 e = {"name": name[i]}
                 if states:
                     if platform == "event":
                         e["state_attributes"] = {"event_type": {"state": {k: v[i] for k, v in states.items()}}}
                     else:
                         e["state"] = {k: v[i] for k, v in states.items()}
+                if attributes:
+                    e["state_attributes"] = {a: {"name": n[i], "state": pick(s, i)} for a, (n, s) in attributes[0].items()}
                 ent[platform][key] = e
             else:
                 ent[platform][key] = {"name": val[i]}

@@ -9,6 +9,8 @@ Data sources (see docs/technical.md of the firmware):
 * ``GET /api/v1/history?from=...`` every 30 s: new events become Home Assistant events.
 * Firmware 0.1.1 added "container empty" (amount since empty, pause at empty), emptying the tube
   (``drain``), the boost preview, the lock-time policy "ask" and history periods up to 90 days.
+* Firmware 0.1.8 added the dose alarm (a dose failed or was missed, or the pump driver does not
+  answer), the cause of a driver fault and the state of the EEPROM on the clock module.
 * Schedules, system info, update state, LED and lock rules every 5 minutes and after changes.
 
 Pumps a board does not have, or that are not fitted, get no entities; the fitting can only
@@ -54,6 +56,9 @@ PUMP_EVENT_KINDS = (
     "alarm", "alarm_end", "boost", "mode", "schedule", "settings",
 )
 DEVICE_EVENT_KINDS = ("system", "locks", "alarm", "alarm_end")
+# pump_alarms() that turn the status LED red or yellow
+CRITICAL_ALARMS = ("driver_fault", "driver_unavailable", "dose_failed", "daily_limit", "container_empty")
+WARNING_ALARMS = ("dose_missed", "container_low", "tube_worn")
 
 
 @dataclass
@@ -237,6 +242,7 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
                 last = pump.setdefault("last", {})
                 if live["last"].get("at") != last.get("at"):
                     last.pop("target_ml", None)  # not part of the push, comes with the next poll
+                last.pop("fault", None)  # the push names it only for a run that a fault ended
                 last.update(live["last"])
             if before != pump["activity"]:
                 refresh = True
@@ -287,6 +293,10 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
     def info(self) -> dict[str, Any]:
         return (self.data.info if self.data else None) or {}
 
+    def dose_alarm(self, n: int) -> dict[str, Any]:
+        """``level`` and ``reason`` of the pump's dose alarm, which the device keeps until a dose runs."""
+        return self.status(n).get("dose_alarm") or {}
+
     def pump_alarms(self, n: int) -> dict[str, bool]:
         """The pump's alarm conditions, as doser/alarms.cpp evaluates them for the LED."""
         p, s = self.pump(n), self.status(n)
@@ -306,8 +316,13 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
             and str(last_skip.get("local") or "")[:10] == today
             and (s.get("skipped") or 0) > 0
         )
+        dose = self.dose_alarm(n)
+        silent = dose.get("reason") == "driver_unavailable"
         return {
             "driver_fault": active and (p.get("last") or {}).get("result") == "fault",
+            "driver_unavailable": silent,
+            "dose_failed": dose.get("level") == "critical" and not silent,
+            "dose_missed": dose.get("level") == "warning",
             "daily_limit": active and limit_hit,
             "container_empty": active and empty,
             # as doser/alarms.cpp: an empty container is also almost empty, also without a schedule
@@ -339,26 +354,19 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         if supply == "low":
             warning = True
             conditions.append("supply_low")
+        if info.get("eeprom_ok") is False:
+            warning = True
+            conditions.append("eeprom_fault")
         if self.data and not self.data.clock_valid:
             warning = True
             conditions.append("time_invalid")
         for n in self.fitted:
-            a = self.pump_alarms(n)
-            if a["driver_fault"]:
-                critical = True
-                conditions.append(f"pump{n}_driver_fault")
-            if a["daily_limit"]:
-                critical = True
-                conditions.append(f"pump{n}_daily_limit")
-            if a["container_empty"]:
-                critical = True
-                conditions.append(f"pump{n}_container_empty")
-            if a["container_low"]:
-                warning = True
-                conditions.append(f"pump{n}_container_low")
-            if a["tube_worn"]:
-                warning = True
-                conditions.append(f"pump{n}_tube_worn")
+            alarms = self.pump_alarms(n)
+            red = [k for k in CRITICAL_ALARMS if alarms[k]]
+            yellow = [k for k in WARNING_ALARMS if alarms[k]]
+            critical = critical or bool(red)
+            warning = warning or bool(yellow)
+            conditions += [f"pump{n}_{k}" for k in red + yellow]
         return {"critical": critical, "warning": warning, "conditions": conditions}
 
     # -- commands ------------------------------------------------------------------------

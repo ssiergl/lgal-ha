@@ -139,7 +139,8 @@
           "supply_missing": "Keine 24-V-Versorgung",
           "supply_low": "24-V-Versorgung zu niedrig",
           "heartbeat_lost": "Losgelassen",
-          "max_duration": "Maximaldauer"
+          "max_duration": "Maximaldauer",
+          "interrupted": "Unterbrochen (Gerät aus)"
         }
       },
       "last_dose": {
@@ -289,6 +290,37 @@
       },
       "driver_fault": {
         "name": "Treiberfehler"
+      },
+      "dose_alarm": {
+        "name": "Dosis-Alarm",
+        "state_attributes": {
+          "level": {
+            "name": "Stufe",
+            "state": {
+              "critical": "Alarm",
+              "warning": "Warnung"
+            }
+          },
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "fault": "Treiberfehler",
+              "driver_unavailable": "Pumpentreiber antwortet nicht",
+              "supply_missing": "Keine 24-V-Versorgung",
+              "supply_low": "24-V-Versorgung zu niedrig",
+              "time_invalid": "Keine gültige Uhrzeit",
+              "missed": "Gerät war aus",
+              "interrupted": "Unterbrochen (Gerät aus)",
+              "collision_lock": "Sperrzeit",
+              "delay_timeout": "Zu lange gewartet",
+              "locked": "Gesperrt (Update)",
+              "pump_busy": "Pumpe beschäftigt",
+              "dose_too_small": "Dosis zu klein",
+              "dose_too_large": "Dosis zu groß",
+              "other": "Sonstiges"
+            }
+          }
+        }
       },
       "daily_limit_reached": {
         "name": "Tageslimit erreicht"
