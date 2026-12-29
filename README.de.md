@@ -22,8 +22,8 @@ von selbst aufbaut. Die Integration trägt sie selbst als Dashboard-Ressourcen e
 
 Voraussetzung: **Home Assistant 2026.10** oder neuer (die Pumpen sind Untergeräte des Dosers). Ab
 Firmware 0.1.1 kommen die Funktionen für einen leeren Behälter (Alarm, Pausieren, Menge seit leer),
-Schlauch leeren, die Boost-Vorschau und die Sperrzeit-Option „Nachfragen“ dazu; mit älterer Firmware
-fehlen nur diese Entitäten und Optionen.
+Schlauch leeren, die Boost-Vorschau und die Sperrzeit-Option „Nachfragen“ dazu, ab 0.1.8 der Alarm
+für eine ausgefallene oder verpasste Dosis; mit älterer Firmware fehlen nur diese Entitäten und Optionen.
 
 ## Inhalt
 
@@ -108,7 +108,8 @@ einen anderen Bereich, ändern sich die angezeigten Namen, die IDs (und damit de
 bleiben. Alte IDs, die Home Assistant beim Entfernen und erneuten Hinzufügen der Integration
 zurückgibt, werden einmal auf dieses Schema umbenannt; IDs, die du danach selbst änderst, bleiben.
 Nicht bestückte Köpfe bekommen kein Gerät. Werden Köpfe bestückt oder entfernt (Servicebereich des
-Geräts), lädt die Integration von selbst neu und entfernt die Geräte nicht mehr vorhandener Köpfe.
+Geräts), lädt die Integration von selbst neu und entfernt die Geräte nicht mehr vorhandener Köpfe;
+ebenso nach einem Firmware-Update des Geräts, das neue Entitäten mitbringen kann.
 
 Wird eine Pumpe am Gerät (oder über die Entität *Name*) umbenannt, ändert sich auch der Name ihres
 Geräts in Home Assistant.
@@ -122,7 +123,7 @@ Geräts in Home Assistant.
 | Heute dosiert, Heute geplant, Gesamt dosiert | Sensoren | ml |
 | Nächste Dosis, Menge nächste Dosis | Sensoren | Zeitpunkt und ml (mit Boost-Anteil) |
 | Aktivität, Dosierfortschritt | Sensoren | Bereit / Dosiert / Füllt (`priming`) / Leert (`draining`) / Kalibriert, live über WebSocket; `paused`, solange ein leerer Behälter die Pumpe pausiert |
-| Letztes Ergebnis | Sensor | Ergebnis des letzten Laufs (Erledigt, Abgebrochen, Treiberfehler, Gesperrt, …) |
+| Letztes Ergebnis | Sensor | Ergebnis des letzten Laufs (Erledigt, Abgebrochen, Treiberfehler, Gesperrt, durch einen Stromausfall unterbrochen, …); die Ursache eines Treiberfehlers als Attribut `fault` (z. B. `motor_open`: kein Motor angeschlossen) |
 | Letzte Dosis | Sensor | Zeitpunkt: Ende der letzten Dosis, die etwas gefördert hat, egal wer sie gestartet hat (Zeitplan, Boost, von Hand, API, MQTT); mit Doser-Firmware vor 0.1.3 der Beginn der letzten geplanten Dosis oder des letzten Boosts, unbekannt nach einem Neustart des Dosers |
 | Heute übersprungen | Sensor | mit dem Grund des letzten Auslassens |
 | Boost Rest | Sensor | ml, die Einzelheiten des Boosts als Attribute |
@@ -130,6 +131,7 @@ Geräts in Home Assistant.
 | Kalibrierung, Kalibriert am | Sensoren | ml je Umdrehung |
 | Pumpenschlauch-Betriebsstunden, Pumpenschlauch-Verschleiß | Sensoren | der Verschleißschlauch im Pumpenkopf |
 | Läuft, Behälter leer, Behälter fast leer, Behälter wird knapp, Treiberfehler, Tageslimit erreicht, Kalibrierung fällig, Pumpenschlauch verschlissen, Boost, Kalibrierung wartet auf Messwert | Binärsensoren | *Behälter leer* ist ein kritischer Alarm (rote LED) bei 0 ml, zusammen mit *fast leer*; beide enden mit dem Auffüllen |
+| Dosis-Alarm | Binärsensor | ab Firmware 0.1.8: Eine Dosis ist ausgefallen oder wurde verpasst, bis wieder eine läuft, oder der Pumpentreiber antwortet nicht. Grund (`reason`) und Stufe (`level`: `critical` = rote LED, `warning` = gelbe) als Attribute |
 | Betriebsart | Auswahl | Automatisch / Nur manuell / Aus |
 | Zeitplan | Schalter | Automatisch ↔ Nur manuell |
 | Geschwindigkeit, Drehrichtung, Rückzug | Auswahlen | Drehrichtung und Rückzug standardmäßig deaktiviert |
