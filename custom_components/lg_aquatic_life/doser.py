@@ -13,8 +13,8 @@ Data sources (see docs/technical.md of the firmware):
   answer), the cause of a driver fault and the state of the EEPROM on the clock module.
 * Schedules, system info, update state, LED and lock rules every 5 minutes and after changes.
 
-Pumps a board does not have, or that are not fitted, get no entities; the fitting can only
-change with a restart of the device, after which the config entry is reloaded.
+Pumps a board does not have, or that are not fitted, get no entities; the fitting and the firmware
+can only change with a restart of the device, after which the config entry is reloaded.
 """
 
 from __future__ import annotations

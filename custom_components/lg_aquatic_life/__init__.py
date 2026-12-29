@@ -155,7 +155,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool
     entry.async_on_unload(coordinator.async_start_live())
     if hasattr(coordinator, "async_shutdown_priming"):
         entry.async_on_unload(coordinator.async_shutdown_priming)
-    entry.async_on_unload(coordinator.async_add_listener(_reload_on_refit(hass, entry, coordinator)))
+    entry.async_on_unload(coordinator.async_add_listener(_reload_on_change(hass, entry, coordinator)))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_fix_entity_ids(hass, entry, coordinator)
     async_update_panel(hass)
@@ -171,18 +171,23 @@ def _remove_stale_pumps(hass: HomeAssistant, entry: ConfigEntry, coordinator) ->
             registry.async_remove_device(child.id)
 
 
-def _reload_on_refit(hass: HomeAssistant, entry: ConfigEntry, coordinator):
-    """Reload when the device reports another fitting (it changes only with a restart)."""
+def _reload_on_change(hass: HomeAssistant, entry: ConfigEntry, coordinator):
+    """Reload when the device reports another fitting or firmware, which can bring entities of its own
+    (both change only with a restart)."""
+    firmware = coordinator.identity.firmware
 
     @callback
     def _check() -> None:
+        nonlocal firmware
         data = coordinator.data
         if data is None or not hasattr(coordinator, "fitted") or not data.pumps:
             return
-        fitted = tuple(n for n, p in sorted(data.pumps.items()) if p.get("fitted"))
-        if fitted and fitted != coordinator.fitted:
-            _LOGGER.info("%s: fitted pumps changed %s -> %s, reloading", entry.title, coordinator.fitted, fitted)
-            coordinator.fitted = fitted  # once
+        fitted = tuple(n for n, p in sorted(data.pumps.items()) if p.get("fitted")) or coordinator.fitted
+        version = (coordinator.info().get("firmware") or {}).get("version") or firmware
+        if (fitted, version) != (coordinator.fitted, firmware):
+            _LOGGER.info("%s: fitted pumps %s -> %s, firmware %s -> %s, reloading", entry.title,
+                         coordinator.fitted, fitted, firmware, version)
+            coordinator.fitted, firmware = fitted, version  # once
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     return _check

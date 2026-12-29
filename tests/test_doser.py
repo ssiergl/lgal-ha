@@ -253,8 +253,9 @@ async def test_alarm_and_warning_like_the_status_led(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_firmware_without_dose_alarm(hass: HomeAssistant, mock_device: str) -> None:
-    """Before firmware 0.1.8 there is no such entity, and the other alarms stay as they were."""
+async def test_dose_alarm_comes_with_the_firmware_update(hass: HomeAssistant, mock_device: str) -> None:
+    """Before firmware 0.1.8 there is no such entity, and the other alarms stay as they were; after the
+    update of the device it appears without a restart of Home Assistant."""
     get = LgalApi.get
 
     async def older(self, path, **params):
@@ -262,14 +263,27 @@ async def test_firmware_without_dose_alarm(hass: HomeAssistant, mock_device: str
         if path == "/api/v1/schedule/status":
             for pump in answer["pumps"]:
                 del pump["dose_alarm"]
+        if path == "/api/v1/system/info":
+            answer["firmware"]["version"] = "0.1.7"
         return answer
 
+    dose_alarm = ("binary_sensor", DOMAIN, f"{MAC}_p2_dose_alarm")
     with patch.object(LgalApi, "get", older):
         entry = await _setup(hass, mock_device)
-        assert er.async_get(hass).async_get_entity_id("binary_sensor", DOMAIN, f"{MAC}_p2_dose_alarm") is None
+        coordinator = entry.runtime_data.coordinator
+        assert er.async_get(hass).async_get_entity_id(*dose_alarm) is None
         alarm = hass.states.get(_eid(hass, "binary_sensor", f"{MAC}_alarm"))
         assert alarm.state == "on" and [c for c in alarm.attributes["conditions"] if c.startswith("pump2_d")] == ["pump2_driver_fault"]
-        assert await hass.config_entries.async_unload(entry.entry_id)
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert entry.runtime_data.coordinator is coordinator, "the same firmware: no reload"
+
+    coordinator.schedule_slow_refresh()
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED and entry.runtime_data.coordinator is not coordinator
+    assert hass.states.get(er.async_get(hass).async_get_entity_id(*dose_alarm)).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_dose_button_uses_amount(hass: HomeAssistant, mock_device: str) -> None:

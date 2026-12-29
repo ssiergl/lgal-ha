@@ -23,6 +23,11 @@ All notable changes to the Home Assistant integration. The format follows
 - Attributes: `fault` of *Last result* (the cause of a driver fault) and `limited` of *Boost
   remaining* (the daily limit takes some of the boost).
 
+### Fixed
+
+- After a firmware update of the device, the entities it brings and the new version on the device's page
+  appeared only with the next start of Home Assistant. The integration reloads by itself now.
+
 ## 0.7.1 – 2026-12-24
 
 ### Changed

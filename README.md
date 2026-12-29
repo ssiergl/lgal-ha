@@ -102,7 +102,8 @@ changes the shown names and keeps the ids (and your automations) as they are. Ol
 Assistant gives back when you remove and re-add the integration are renamed once to this scheme;
 ids you change yourself afterwards stay. Heads that are not fitted get no device. When heads are
 fitted or removed (engineering menu of the device), the integration reloads by itself and removes
-devices of heads that are gone.
+devices of heads that are gone; it also does so after a firmware update of the device, which can bring
+new entities.
 
 Renaming a pump on the device (or with the *Name* entity) renames its device in Home Assistant.
 
