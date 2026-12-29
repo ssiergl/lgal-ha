@@ -56,7 +56,9 @@ Home-Assistant-Konfiguration kopieren und neu starten.
 ## Einrichtung
 
 1. In der Weboberfläche des Dosers auf die **Profi**-Ansicht schalten und **Einstellungen → Anmeldung →
-   API-Schlüssel** öffnen. Einen Schlüssel für Home Assistant anlegen und kopieren (`lgal_…`). Ein Gerät
+   API-Schlüssel** öffnen. Einen Schlüssel für Home Assistant anlegen und kopieren (`lgal_…`). Ab
+   Firmware 0.1.8 wählst du dabei, was der Schlüssel darf: *Steuern* reicht für alles, was diese
+   Integration tut, *Nur lesen*, wenn Home Assistant das Gerät nur lesen soll (siehe unten). Ein Gerät
    hält bis zu vier Schlüssel; wird der Schlüssel gelöscht, ist Home Assistant wieder ausgesperrt.
 2. In Home Assistant erscheint der Doser meist unter **Einstellungen → Geräte & Dienste → Entdeckt**.
    *Hinzufügen* klicken und den Schlüssel einfügen. Sonst die Integration **LG Aquatic Life**
@@ -391,6 +393,7 @@ doppelt. MQTT für andere Abnehmer (Node-RED, Logger, …) kann an bleiben.
 | Meldung | Ursache |
 |---|---|
 | *Der API-Key wurde abgelehnt.* | Schlüssel vertippt, am Gerät gelöscht, oder das Gerät wurde zurückgesetzt |
+| *Der API-Key von Home Assistant darf dieses Gerät nur lesen.* | der Schlüssel hat die Stufe *Nur lesen*, Home Assistant darf das Gerät aber steuern: unter *Neu konfigurieren* einen Schlüssel mit *Steuern* eintragen oder die Steuerung unter *Konfigurieren* ausschalten |
 | *Schließe zuerst die Ersteinrichtung des Geräts ab.* | zuerst den Einrichtungsassistenten in der Weboberfläche des Geräts durchlaufen |
 | *Das Gerät ist nicht erreichbar.* | falsche Adresse, Gerät nicht im Netz, oder `.local`-Namen werden in deinem Netz nicht aufgelöst (die IP-Adresse nehmen) |
 | *Das ist kein LG-Aquatic-Life-Gerät.* / *… wird noch nicht unterstützt.* | unter der Adresse antwortet ein anderes Gerät, oder ein Gerätetyp, den diese Version nicht kennt |
