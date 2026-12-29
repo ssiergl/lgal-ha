@@ -684,6 +684,9 @@
     "err_ota_in_progress": {
       "message": "Ein Firmware-Update läuft bereits."
     },
+    "err_ota_unconfirmed": {
+      "message": "Das letzte Update wird noch geprüft. Bitte in einer Minute noch einmal versuchen."
+    },
     "err_no_source": {
       "message": "Das Gerät hat keine Update-Quelle."
     },

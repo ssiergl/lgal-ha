@@ -684,6 +684,9 @@
     "err_ota_in_progress": {
       "message": "A firmware update is already running."
     },
+    "err_ota_unconfirmed": {
+      "message": "The last update is still being checked. Please try again in a minute."
+    },
     "err_no_source": {
       "message": "The device has no update source."
     },

@@ -245,7 +245,7 @@ ERROR_KEYS = {
     "invalid_range", "slots_too_dense", "invalid_days", "no_slots", "invalid_lock",
     "too_many_slots", "invalid_kind", "invalid_time", "invalid_catch_up",
     # firmware update
-    "pump_running", "ota_in_progress", "no_source", "no_update",
+    "pump_running", "ota_in_progress", "ota_unconfirmed", "no_source", "no_update",
     # general
     "invalid_param", "setup_required", "storage_error", "internal_error", "key_not_allowed",
 }

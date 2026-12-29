@@ -154,6 +154,7 @@ CODES = {
  "invalid_lock": t("Invalid lock rule.", "Ungültige Sperrregel."),
  "pump_running": t("Not possible while a pump runs.", "Nicht möglich, während eine Pumpe läuft."),
  "ota_in_progress": t("A firmware update is already running.", "Ein Firmware-Update läuft bereits."),
+ "ota_unconfirmed": t("The last update is still being checked. Please try again in a minute.", "Das letzte Update wird noch geprüft. Bitte in einer Minute noch einmal versuchen."),
  "no_source": t("The device has no update source.", "Das Gerät hat keine Update-Quelle."),
  "no_update": t("No newer firmware available.", "Keine neuere Firmware verfügbar."),
  "invalid_param": t("Invalid value: {message}", "Ungültiger Wert: {message}"),

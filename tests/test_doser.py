@@ -320,6 +320,12 @@ async def test_device_errors_are_translated(hass: HomeAssistant, mock_device: st
     await hass.services.async_call(DOMAIN, "dose", {"device_id": pump1, "amount": 1, "lock": "override"}, blocking=True)
     assert (await _get(mock_device, "/api/v1/pumps"))["pumps"][0]["activity"] == "dosing"
     await hass.services.async_call(DOMAIN, "stop", {"device_id": pump1}, blocking=True)
+    # an update while the device still checks the last one (firmware 0.1.8)
+    async with aiohttp.ClientSession() as web, web.post(f"http://{mock_device}/mock/firmware?unconfirmed=1") as r:
+        assert r.status == 200
+    with pytest.raises(HomeAssistantError) as err:
+        await coordinator.async_install_update()
+    assert err.value.translation_key == "err_ota_unconfirmed"
     # a pump number on a pump device is not needed, on the doser it is
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "dose", {"device_id": coordinator.controller_device_id, "amount": 1}, blocking=True)
