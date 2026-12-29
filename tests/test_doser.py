@@ -520,6 +520,35 @@ async def test_wrong_key_starts_reauth(hass: HomeAssistant, mock_device_strict: 
     assert any(f["context"]["source"] == "reauth" for f in flows)
 
 
+async def test_a_key_that_only_reads_stays_signed_in(
+    hass: HomeAssistant, mock_device_strict: str, mock_password: str
+) -> None:
+    async with aiohttp.ClientSession(f"http://{mock_device_strict}", cookie_jar=aiohttp.CookieJar(unsafe=True)) as web:
+        async with web.post("/api/v1/auth/login", json={"password": mock_password}) as r:
+            assert r.status == 200
+        async with web.post("/api/v1/auth/keys", json={"name": "Reads", "access": "read"}) as r:
+            key = (await r.json())["key"]
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=MAC, data={"host": mock_device_strict, "api_key": key},
+                            options={"control": True}, title="Doser")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data.coordinator
+    pump1 = coordinator.pump_device_ids[1]
+    assert await _wait_for(lambda: _true(coordinator.ws_connected))
+    # over REST and, for holding, over the live connection: the reason, not "the API key was refused"
+    for action, data in (("dose", {"amount": 1}), ("prime", {"action": "start"})):
+        with pytest.raises(HomeAssistantError) as err:
+            await hass.services.async_call(DOMAIN, action, {"device_id": pump1, **data}, blocking=True)
+        assert err.value.translation_key == "err_key_not_allowed", action
+    # the key is valid: nobody is asked for a new one, and the values keep coming
+    await hass.async_block_till_done()
+    assert not hass.config_entries.flow.async_progress()
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_config_flow_user(hass: HomeAssistant, mock_device: str) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] == "form"

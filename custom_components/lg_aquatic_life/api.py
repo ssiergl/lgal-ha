@@ -33,7 +33,7 @@ class LgalConnectionError(LgalError):
 
 
 class LgalAuthError(LgalError):
-    """The API key was refused (401) or the request needs more rights (403)."""
+    """The API key was refused: a new one is needed (401, or 403 for another reason than its access)."""
 
     def __init__(self, code: str = "unauthorized", message: str = "") -> None:
         super().__init__(message or code)
@@ -171,7 +171,8 @@ class LgalApi:
         message = str((err_doc or {}).get("message") or text[:200])
         if status == 401 or code in ("unauthorized", "forbidden_origin"):
             raise LgalAuthError(code, message)
-        if status == 403 and code != "engineering_locked":
+        # key_not_allowed: a valid key that may not do this, e.g. one that only reads (firmware 0.1.8)
+        if status == 403 and code not in ("engineering_locked", "key_not_allowed"):
             raise LgalAuthError(code, message)
         if code == "setup_required":
             raise LgalSetupRequired(status, code, message, err_doc)

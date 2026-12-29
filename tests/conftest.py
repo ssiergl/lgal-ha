@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import re
 import socket
 import subprocess
 import sys
@@ -62,6 +63,13 @@ def mock_device(socket_enabled):
     yield host
     proc.kill()
     proc.wait()
+
+
+@pytest.fixture
+def mock_password() -> str:
+    """The mock's admin password, read from its source: it lives in one place only."""
+    source = (DOSER_REPO / "tools" / "mock" / "sys_mock.py").read_text("utf-8")
+    return re.search(r'AUTH = \{"password": "([^"]+)"', source)[1]
 
 
 @pytest.fixture

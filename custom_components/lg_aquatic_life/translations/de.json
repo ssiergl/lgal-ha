@@ -701,6 +701,9 @@
     },
     "err_internal_error": {
       "message": "Interner Fehler des Geräts."
+    },
+    "err_key_not_allowed": {
+      "message": "Der API-Key von Home Assistant darf dieses Gerät nur lesen. Lege in der Weboberfläche des Geräts einen mit der Stufe „Steuern“ an und trage ihn über „Neu konfigurieren“ ein."
     }
   },
   "services": {

@@ -52,8 +52,10 @@ Assistant configuration and restart.
 ## Setup
 
 1. In the doser's web interface switch to the **pro** view and open **Settings → Sign-in → API keys**.
-   Create a key for Home Assistant and copy it (`lgal_…`). A device keeps up to four keys; deleting
-   the key locks Home Assistant out again.
+   Create a key for Home Assistant and copy it (`lgal_…`). From firmware 0.1.8 on you choose what the key
+   may do: *Control* is enough for everything this integration does, *Read only* when Home Assistant only
+   reads the device (see below). A device keeps up to four keys; deleting the key locks Home Assistant out
+   again.
 2. In Home Assistant the doser usually shows up under **Settings → Devices & services → Discovered**.
    Click *Add* and paste the key. Otherwise add the integration **LG Aquatic Life** and enter the
    address (`lgal-doser-xxxx.local` or the IP address) and the key.
@@ -377,6 +379,7 @@ for other consumers (Node-RED, a logger, …) can stay on.
 | Message | Cause |
 |---|---|
 | *Invalid API key* | key mistyped, deleted on the device, or the device was reset |
+| *The API key of Home Assistant may only read this device* | the key has the access *Read only*, but Home Assistant may control the device: enter a key with *Control* under *Reconfigure*, or switch control off under *Configure* |
 | *The device has not finished its setup* | run the setup wizard in the device's web interface first |
 | *Cannot connect* | wrong address, device offline, or `.local` names are not resolved in your network (use the IP address) |
 | *Not an LG Aquatic Life device* / *not supported yet* | the address belongs to another device, or a device type this version does not know |

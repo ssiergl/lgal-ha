@@ -160,6 +160,8 @@ CODES = {
  "setup_required": t("The initial setup of the device is not finished.", "Die Ersteinrichtung des Geräts ist nicht abgeschlossen."),
  "storage_error": t("The device could not save.", "Das Gerät konnte nicht speichern."),
  "internal_error": t("Internal error of the device.", "Interner Fehler des Geräts."),
+ "key_not_allowed": t("The API key of Home Assistant may only read this device. Create one with the access \"Control\" in the device's web interface and enter it with \"Reconfigure\".",
+                      "Der API-Key von Home Assistant darf dieses Gerät nur lesen. Lege in der Weboberfläche des Geräts einen mit der Stufe „Steuern“ an und trage ihn über „Neu konfigurieren“ ein."),
 }
 
 EXCEPTIONS = {

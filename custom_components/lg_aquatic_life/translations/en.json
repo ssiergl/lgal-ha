@@ -701,6 +701,9 @@
     },
     "err_internal_error": {
       "message": "Internal error of the device."
+    },
+    "err_key_not_allowed": {
+      "message": "The API key of Home Assistant may only read this device. Create one with the access \"Control\" in the device's web interface and enter it with \"Reconfigure\"."
     }
   },
   "services": {
