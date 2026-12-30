@@ -46,8 +46,8 @@ def _services_yaml() -> dict:
     return yaml.load((BASE / "services.yaml").read_text(encoding="utf-8"), Loader=Loader)  # noqa: S506
 
 
-def _descriptions():
-    for device_type in DEVICE_TYPES.values():
+def _descriptions(*projects: str):
+    for device_type in (DEVICE_TYPES[p] for p in projects or DEVICE_TYPES):
         ents = device_type.entities
         for platform in ("sensors", "binary_sensors", "numbers", "local_numbers", "selects", "switches",
                          "buttons", "texts", "times", "events", "updates"):
@@ -93,9 +93,10 @@ def test_every_entity_has_a_translation_and_states() -> None:
             assert set(options) <= set(states), f"{domain}.{desc.translation_key}: states {set(options) - set(states)}"
 
 
-def test_unique_keys_per_platform() -> None:
+@pytest.mark.parametrize("project", DEVICE_TYPES)
+def test_unique_keys_per_platform(project: str) -> None:
     seen = set()
-    for _cls, platform, desc in _descriptions():
+    for _cls, platform, desc in _descriptions(project):
         key = (PLATFORM[platform], desc.key, bool(desc.pump))
         assert key not in seen, key
         seen.add(key)

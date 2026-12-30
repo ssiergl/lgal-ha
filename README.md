@@ -11,15 +11,17 @@ Custom integration for the devices of **LG Aquatic Life**. It talks to each devi
 network over its REST API and a live WebSocket: no cloud, no MQTT broker, no extra containers. Devices
 on the network are found by themselves (mDNS); you only paste an API key.
 
-The first device type is the **LGAL Doser** (1 to 5 pump heads, firmware `lgal_doser`). The integration
-is built for more device types: each one is a small module (see [Adding a device type](#adding-a-device-type)).
+It knows the **LGAL Doser** (1 to 5 pump heads, firmware `lgal_doser`) and the **LGAL Meter** (pH,
+conductivity and salinity, or only the temperature, firmware `lgal_meter`), and is built for more device
+types: each one is a small module (see [Adding a device type](#adding-a-device-type)).
 
-Dashboard cards come with it (an overview of all pumps, one card per task of a pump, the device and a
-history chart) plus a **dashboard template** that builds an overview and a page per pump by itself.
-They are registered as dashboard resources by the integration itself.
+For the doser it comes with dashboard cards (an overview of all pumps, one card per task of a pump, the
+device and a history chart) plus a **dashboard template** that builds an overview and a page per pump by
+itself. They are registered as dashboard resources by the integration itself. The readings of a meter
+are ordinary sensors, for the cards of Home Assistant.
 
-Requires **Home Assistant 2026.10** or newer (pumps are child devices of the doser). Firmware 0.1.1 or
-newer brings the empty-container features (alarm, pause, amount since empty), emptying the tube, the
+Requires **Home Assistant 2026.10** or newer (pumps are child devices of the doser). Doser firmware 0.1.1
+or newer brings the empty-container features (alarm, pause, amount since empty), emptying the tube, the
 boost preview and the lock policy "ask", 0.1.8 or newer the alarm of a dose that failed or was missed;
 with older firmware those entities and options are left out.
 
@@ -51,25 +53,26 @@ Assistant configuration and restart.
 
 ## Setup
 
-1. In the doser's web interface switch to the **pro** view and open **Settings → Sign-in → API keys**.
-   Create a key for Home Assistant and copy it (`lgal_…`). From firmware 0.1.8 on you choose what the key
-   may do: *Control* is enough for everything this integration does, *Read only* when Home Assistant only
-   reads the device (see below). A device keeps up to four keys; deleting the key locks Home Assistant out
-   again.
-2. In Home Assistant the doser usually shows up under **Settings → Devices & services → Discovered**.
+1. In the web interface of the device switch to the **pro** view and open **Settings → Sign-in → API
+   keys**. Create a key for Home Assistant and copy it (`lgal_…`). You choose what the key may do (a doser
+   from firmware 0.1.8 on): *Control* is enough for everything this integration does, *Read only* when Home
+   Assistant only reads the device (see below). A device keeps up to four keys; deleting the key locks Home
+   Assistant out again.
+2. In Home Assistant the device usually shows up under **Settings → Devices & services → Discovered**.
    Click *Add* and paste the key. Otherwise add the integration **LG Aquatic Life** and enter the
-   address (`lgal-doser-xxxx.local` or the IP address) and the key.
+   address (`lgal-doser-xxxx.local`, `lgal-meter-ph-xxxx.local` or the IP address) and the key.
 3. The device must have finished its setup wizard; until then the integration says so.
 
 If the key is deleted or replaced on the device, Home Assistant asks for a new one (re-authentication).
 
 **Read only or control.** When adding a device you choose whether Home Assistant may *control* it
-(dose, stop, fill the tube, calibrate, change schedules and settings, install firmware). Off is the default:
-Home Assistant then only **reads** the device. Every value stays visible, the settings (mode, speed,
-daily limit, container size, …) appear as sensors instead of controls, the actions that change something
-are refused, and the cards show values only (the dashboard template leaves out the control cards).
-Change it any time under **Settings → Devices & services → LG Aquatic Life → Configure**; the device
-is then set up again with the other entities. Devices added before this option keep control.
+(change settings, install firmware, and with a doser dose, stop, fill the tube, calibrate and change
+schedules). Off is the default: Home Assistant then only **reads** the device. Every value stays visible,
+the settings (mode, speed, daily limit, container size, …) appear as sensors instead of controls, the
+actions that change something are refused, and the cards show values only (the dashboard template leaves
+out the control cards). Change it any time under **Settings → Devices & services → LG Aquatic Life →
+Configure**; the device is then set up again with the other entities. Devices added before this option
+keep control.
 *Reconfigure* on the integration entry changes address and key. A device added by IP address gets its
 new address from mDNS when DHCP hands out a different one.
 
@@ -78,7 +81,7 @@ new address from mDNS when DHCP hands out a different one.
 Optional, off by default: **Settings → Devices & services → LG Aquatic Life → Configure → Web
 interface in the sidebar** shows the device's own web interface under **LG Aquatic Life** in the
 sidebar, at home and on the road through Home Assistant Cloud (Nabu Casa) or any other remote access to
-Home Assistant. It needs doser firmware **0.1.3-rc.2** or newer (the option says so when the device
+Home Assistant. A doser needs firmware **0.1.3-rc.2** or newer for it (the option says so when the device
 runs an older one). With more than one device turned on, the panel has a device picker.
 
 - Only **administrators** of Home Assistant see the panel and can open the pages.
@@ -151,15 +154,41 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 | Firmware | update | install a released firmware from Home Assistant, with progress |
 | Events | event | system events, lock rules, alarms |
 
+### Per meter
+
+Which entities there are depends on the device: LGAL Meter pH, LGAL Meter EC or LGAL Meter Temp. When it
+becomes another one (`tools/provision.py --kind` of its firmware), the entities of the old kind go. Its
+network name then changes too, so enter the new address under *Reconfigure*, unless the device was added
+by its IP address.
+
+| Entity | Type | Notes |
+|---|---|---|
+| pH | sensor | LGAL Meter pH |
+| Salinity, Conductivity | sensors | LGAL Meter EC: PSU, and µS/cm at 25 °C |
+| Temperature | sensor | not when the meter calculates with a fixed one |
+| Probe, Temperature sensor | sensors | states: ok, starting, calibrating, not calibrated, implausible value, no EZO, … |
+| Probe condition | sensor | LGAL Meter pH: good, aging, worn, doubtful, from the last calibration; slope and offset as attributes |
+| Calibrated at, Next calibration | sensors | the second only for pH |
+| Calibration due | binary sensor | LGAL Meter pH |
+| Water, Temperature of the water, Fixed temperature, Calibration reminder | selects, numbers | the settings of the meter |
+| Alarm, Warning | binary sensors | same rules as the device's status LED; the conditions as attribute |
+| Clock, Supply, Live connection | binary sensors | |
+| Supply voltage, last start, network, LED, restart, firmware | | the same as for a doser |
+
+Calibrating is done on the device or in its web interface, not from Home Assistant.
+
 ### Updates
 
-Live values (activity, progress, container, dosed today) come as pushes over the WebSocket, at once
-and at least every 10 s. Everything else is polled every 30 s (every 10 s while the live connection is
+Live values of a doser (activity, progress, container, dosed today) come as pushes over the WebSocket, at
+once and at least every 10 s. So does a new state of a meter, for example a probe without a plausible
+value; its readings are asked for, as they move a little all the time and Home Assistant stores every
+change. Everything else is polled every 30 s (every 10 s while the live connection is
 down); schedules, system info, LED and firmware state every 5 minutes and at midnight.
 
 ## Actions
 
-All actions take a `device_id`: a **pump device**, or the **doser** together with `pump: 1…5`.
+The actions are for the doser. They all take a `device_id`: a **pump device**, or the **doser** together
+with `pump: 1…5`.
 
 | Action | What it does |
 |---|---|
@@ -205,7 +234,7 @@ response_variable: history
 
 ## Events
 
-Everything the device records in its history (doses, skipped doses, filling and emptying the tube,
+Everything a doser records in its history (doses, skipped doses, filling and emptying the tube,
 calibration, container, pump tube, alarms, boost, mode and schedule changes, system events) is
 
 - an **event entity** per pump and one per doser (usable as automation triggers in the UI), and
@@ -362,16 +391,16 @@ type: custom:lgal-doser-history-card
 
 ## REST/WebSocket or MQTT?
 
-The doser can also publish to an MQTT broker, with *Home Assistant discovery*. That path is for setups
+The devices can also publish to an MQTT broker, with *Home Assistant discovery*. That path is for setups
 without this integration (or for other systems that read MQTT): the device then appears via the MQTT
-integration with sensors per pump and, if allowed, a few controls.
+integration with its sensors (those of a doser per pump) and, if allowed, a few controls.
 
 This integration does **not** use MQTT. It talks to the device directly, which gives you everything the
 device can do (schedules, calibration, boost, lock times, history, firmware updates, cards), works
 without a broker and gets errors back as readable messages.
 
 **Use one of the two for Home Assistant.** If you use this integration, switch off *Home Assistant
-discovery* in the doser's MQTT settings (or MQTT altogether), otherwise every pump shows up twice. MQTT
+discovery* in the MQTT settings of the device (or MQTT altogether), otherwise everything shows up twice. MQTT
 for other consumers (Node-RED, a logger, …) can stay on.
 
 ## Troubleshooting
@@ -399,9 +428,9 @@ logger:
 A device type is chosen by `firmware.project` from `/api/v1/system/info`. A new one needs
 
 1. a coordinator subclass of `LgalCoordinator` (`coordinator.py`) that fills its data from the
-   device's endpoints (`doser.py` is the example); it reads by itself what every device has from its core
-   firmware: system info, status LED and firmware update,
-2. its entity descriptions in a `ModelEntities` (`doser_entities.py`), next to the ones every device has
+   device's endpoints (`meter.py` is the short example); it reads by itself what every device has from its
+   core firmware: system info, status LED and firmware update,
+2. its entity descriptions in a `ModelEntities` (`meter_entities.py`), next to the ones every device has
    (`core_entities.py`),
 3. an entry in `DEVICE_TYPES` (`models.py`), and the texts in `tools/gen_translations.py`.
 
@@ -419,10 +448,13 @@ python3 -m venv .venv
 `requirements_test.txt` pins Home Assistant (through pytest-homeassistant-custom-component), its
 frontend for the test bench and pytest-playwright for the browser tests.
 
-The tests start the firmware's device mock from a sibling checkout of [lgal-doser](https://github.com/ssiergl/lgal-doser) (`../lgal-doser` or `../lgal_doser`, or `LGAL_DOSER_REPO`)
-and run the integration in a real Home Assistant core: setup, child devices, dosing via the live
-connection, filling the tube, calibration, schedules, boost, history events, translated errors, the config
-flow and re-authentication, the web interface in the sidebar; plus consistency checks of translations, icons, actions and the card file.
+The tests start the device mocks of the firmware from sibling checkouts of
+[lgal-doser](https://github.com/ssiergl/lgal-doser) (`../lgal-doser` or `../lgal_doser`, or
+`LGAL_DOSER_REPO`) and [lgal-meter](https://github.com/ssiergl/lgal-meter) (the same with `meter`) and run
+the integration in a real Home Assistant core: setup, child devices, dosing via the live connection,
+filling the tube, calibration, schedules, boost, history events, the three kinds of meters, their states,
+settings and alarms, translated errors, the config flow and re-authentication, the web interface in the
+sidebar; plus consistency checks of translations, icons, actions and the card file.
 
 Translations are generated: edit `tools/gen_translations.py` and run
 
@@ -430,7 +462,7 @@ Translations are generated: edit `tools/gen_translations.py` and run
 python3 tools/gen_translations.py custom_components/lg_aquatic_life/translations
 ```
 
-`tools/dev_ha.py` starts a complete local test bench: the device mock and Home Assistant (with
+`tools/dev_ha.py` starts a complete local test bench: the device mock of the doser and Home Assistant (with
 `home-assistant-frontend` installed) in `./config`, onboarded with a test user, the mock doser added
 and a dashboard from the dashboard template, at `http://127.0.0.1:8123/lgal-dev` (user `dev`, password
 `dev-password`).
@@ -452,7 +484,7 @@ Without pytest-playwright or a running bench they are skipped; `-m "not e2e"` le
 
 GitHub Actions run the unit and browser tests on every push, pull request and release, and hassfest
 and the HACS check also weekly (`.github/workflows/`). The tests run in a Debian 13 container
-(`python:3.14-slim-trixie`) with the device mock from a checkout of lgal-doser; *Actions* › *Tests*
+(`python:3.14-slim-trixie`) with the device mocks from checkouts of the firmware; *Actions* › *Tests*
 › *Run workflow* starts them by hand. There `LGAL_CI=1` turns a missing mock or test bench into an
 error instead of skipped tests.
 They build their cards on a dashboard of their own (`lgal-e2e`, removed at the end), switch the doser

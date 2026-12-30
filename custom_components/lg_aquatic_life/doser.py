@@ -38,6 +38,7 @@ from .coordinator import DeviceData, LgalCoordinator, api_error_to_ha
 _LOGGER = logging.getLogger(__name__)
 
 PROJECT = "lgal_doser"
+WEB_UI_FIRMWARE = "0.1.3-rc.2"  # the first one whose pages use relative addresses (ui_proxy.py)
 
 MODES = ("auto", "manual_only", "disabled")
 TIERS = ("slow", "medium", "fast")  # speed tier 0..2

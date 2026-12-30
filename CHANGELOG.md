@@ -9,6 +9,15 @@ All notable changes to the Home Assistant integration. The format follows
 `custom_components/lg_aquatic_life/manifest.json`. The versions up to 0.7.0 are described in their
 [releases](https://github.com/ssiergl/lgal-ha/releases).
 
+## Unreleased
+
+### Added
+
+- The **LGAL Meter**: pH, conductivity and salinity, or only the temperature, the states of probe and
+  temperature sensor, the condition of a pH probe, the last and the next calibration, the settings of the
+  meter, its alarms like the status LED shows them, and everything the devices have in common. Its web
+  interface can appear in the sidebar too.
+
 ## 0.7.3 – 2026-12-30
 
 ### Fixed

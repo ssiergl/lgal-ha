@@ -19,12 +19,12 @@ env:
 
 jobs:
   unit:
-    # the integration in a real Home Assistant core against the device mock of lgal-doser
+    # the integration in a real Home Assistant core against the device mocks of the firmware
     name: Unit tests
     runs-on: ubuntu-latest
     container: python:3.14-slim-trixie  # Debian 13; GitHub's runners themselves are Ubuntu only
     steps:
-      - name: Debian packages (git for the submodules of lgal-doser, a compiler for pymicro-vad and pyspeex-noise, node for the card tests)
+      - name: Debian packages (git for the submodules of the firmware, a compiler for pymicro-vad and pyspeex-noise, node for the card tests)
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates build-essential nodejs
       - uses: actions/checkout@v7
         with:
@@ -34,6 +34,11 @@ jobs:
           repository: ssiergl/lgal-doser
           path: lgal_doser
           submodules: true  # the mock is built on that of lgal-core
+      - uses: actions/checkout@v7
+        with:
+          repository: ssiergl/lgal-meter
+          path: lgal_meter
+          submodules: true
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pip

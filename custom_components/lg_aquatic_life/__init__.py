@@ -150,7 +150,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool
         coordinator.pump_device_ids[n] = child.id
     _remove_stale_pumps(hass, entry, coordinator)
 
-    async_remove_other_mode(hass, entry, dtype.entities, coordinator.control)
+    async_remove_other_mode(hass, entry, dtype.entities, coordinator)
     entry.runtime_data = LgalRuntime(api=api, coordinator=coordinator, device_type=dtype)
     entry.async_on_unload(coordinator.async_start_live())
     if hasattr(coordinator, "async_shutdown_priming"):
@@ -172,15 +172,15 @@ def _remove_stale_pumps(hass: HomeAssistant, entry: ConfigEntry, coordinator) ->
 
 
 def _reload_on_change(hass: HomeAssistant, entry: ConfigEntry, coordinator):
-    """Reload when the device reports another firmware or, a doser, other fitted pumps: that can bring
-    entities of its own."""
+    """Reload when the device has other entities now: another firmware, other fitted pumps, another kind
+    of meter."""
     layout = coordinator.layout()
 
     @callback
     def _check() -> None:
         nonlocal layout
         if (now := coordinator.layout()) != layout:
-            _LOGGER.info("%s: firmware and fitting %s -> %s, reloading", entry.title, layout, now)
+            _LOGGER.info("%s: the device changed, %s -> %s, reloading", entry.title, layout, now)
             layout = now  # once
             hass.config_entries.async_schedule_reload(entry.entry_id)
 

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from unittest.mock import patch
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -13,6 +14,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
 from custom_components.lg_aquatic_life.const import DOMAIN
+from custom_components.lg_aquatic_life.models import DEVICE_TYPES
 from custom_components.lg_aquatic_life.ui_proxy import BASE, PANEL, _cookie, firmware_supported
 
 from conftest import MAC
@@ -36,8 +38,10 @@ async def _set_web_ui(hass: HomeAssistant, entry: MockConfigEntry, on: bool) -> 
 
 
 def test_firmware_versions() -> None:
-    assert firmware_supported("0.1.3-rc.2") and firmware_supported("0.1.3") and firmware_supported("0.5.0-dev")
-    assert not firmware_supported("0.1.3-rc.1") and not firmware_supported("0.1.2") and not firmware_supported(None)
+    oldest = DEVICE_TYPES["lgal_doser"].web_ui_firmware
+    assert all(firmware_supported(v, oldest) for v in ("0.1.3-rc.2", "0.1.3", "0.5.0-dev"))
+    assert not any(firmware_supported(v, oldest) for v in ("0.1.3-rc.1", "0.1.2", None))
+    assert firmware_supported("0.1.0-rc.1", DEVICE_TYPES["lgal_meter"].web_ui_firmware), "a meter always had such pages"
 
 
 def test_device_cookie_only_for_its_path() -> None:
@@ -100,7 +104,8 @@ async def test_web_ui_through_home_assistant(hass: HomeAssistant, mock_device: s
 
 async def test_web_ui_needs_new_firmware(hass: HomeAssistant, mock_device: str) -> None:
     entry = await _setup(hass, mock_device)
-    with patch("custom_components.lg_aquatic_life.ui_proxy.MIN_FIRMWARE", "99.0.0"):
+    newer = replace(DEVICE_TYPES["lgal_doser"], web_ui_firmware="99.0.0")
+    with patch.dict(DEVICE_TYPES, {"lgal_doser": newer}):
         result = await _set_web_ui(hass, entry, True)
     assert result["type"] == "form" and result["errors"] == {"web_ui": "firmware_too_old"}
     assert result["description_placeholders"]["min"] == "99.0.0"

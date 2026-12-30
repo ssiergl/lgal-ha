@@ -114,8 +114,8 @@ class LgalCoordinator[DataT: DeviceData](DataUpdateCoordinator[DataT]):
         return (self.data.info if self.data else None) or {}
 
     def layout(self) -> tuple[Any, ...]:
-        """What decides which entities there are. It changes with a restart of the device at the most;
-        then the entry is set up again. A device type adds its own."""
+        """What decides which entities there are: when it changes, the entry is set up again. A device
+        type adds its own."""
         return ((self.info().get("firmware") or {}).get("version") or self.identity.firmware,)
 
     def device_alarms(self) -> dict[str, Any]:
@@ -326,9 +326,9 @@ ERROR_KEYS = {
     "invalid_range", "slots_too_dense", "invalid_days", "no_slots", "invalid_lock",
     "too_many_slots", "invalid_kind", "invalid_time", "invalid_catch_up",
     # firmware update
-    "pump_running", "ota_in_progress", "ota_unconfirmed", "no_source", "no_update",
+    "pump_running", "calibration_running", "ota_in_progress", "ota_unconfirmed", "no_source", "no_update",
     # general
-    "invalid_param", "setup_required", "storage_error", "internal_error", "key_not_allowed",
+    "invalid_param", "setup_required", "storage_error", "storage_failed", "internal_error", "key_not_allowed",
 }
 
 

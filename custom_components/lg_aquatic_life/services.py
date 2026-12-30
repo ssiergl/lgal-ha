@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Actions of the integration (dose, prime, calibrate, schedules, boost, history, ...).
+"""Actions of the doser (dose, prime, calibrate, schedules, boost, history, ...).
 
 Every action takes ``device_id``: a pump device (``LGAL Doser … › Pump 1``) or the doser itself
 plus ``pump`` (1–5).
@@ -145,6 +145,8 @@ def _resolve(hass: HomeAssistant, call: ServiceCall, need_pump: bool) -> tuple[D
             pump = next((n for n, d in coordinator.pump_device_ids.items() if d == device_id), -1)
             if pump < 0:
                 continue
+        if not isinstance(coordinator, DoserCoordinator):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="doser_only")
         if pump and pump not in coordinator.fitted:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="pump_not_fitted", translation_placeholders={"pump": str(pump)}

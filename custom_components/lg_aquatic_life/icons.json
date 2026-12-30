@@ -153,6 +153,48 @@
       },
       "led_night_end": {
         "default": "mdi:weather-sunny"
+      },
+      "salinity": {
+        "default": "mdi:shaker-outline"
+      },
+      "conductivity": {
+        "default": "mdi:flash"
+      },
+      "probe_state": {
+        "default": "mdi:test-tube",
+        "state": {
+          "no_ezo": "mdi:test-tube-off",
+          "wrong_ezo": "mdi:test-tube-off",
+          "off": "mdi:test-tube-off",
+          "calibrating": "mdi:beaker-check"
+        }
+      },
+      "temperature_state": {
+        "default": "mdi:thermometer-check",
+        "state": {
+          "no_sensor": "mdi:thermometer-off",
+          "implausible": "mdi:thermometer-alert",
+          "no_converter": "mdi:thermometer-alert",
+          "off": "mdi:thermometer-off"
+        }
+      },
+      "condition": {
+        "default": "mdi:heart-pulse"
+      },
+      "next_calibration": {
+        "default": "mdi:beaker-outline"
+      },
+      "water": {
+        "default": "mdi:waves",
+        "state": {
+          "fresh": "mdi:water"
+        }
+      },
+      "temperature_source": {
+        "default": "mdi:thermometer-water"
+      },
+      "fixed_celsius": {
+        "default": "mdi:thermometer-lines"
       }
     },
     "binary_sensor": {
@@ -218,6 +260,9 @@
       },
       "led_night_mode": {
         "default": "mdi:weather-night"
+      },
+      "supply": {
+        "default": "mdi:power-plug-outline"
       }
     },
     "number": {
@@ -247,6 +292,9 @@
       },
       "dose_amount": {
         "default": "mdi:eyedropper"
+      },
+      "fixed_celsius": {
+        "default": "mdi:thermometer-lines"
       }
     },
     "select": {
@@ -276,6 +324,15 @@
       },
       "on_empty": {
         "default": "mdi:water-off-outline"
+      },
+      "water": {
+        "default": "mdi:waves",
+        "state": {
+          "fresh": "mdi:water"
+        }
+      },
+      "temperature_source": {
+        "default": "mdi:thermometer-water"
       }
     },
     "switch": {

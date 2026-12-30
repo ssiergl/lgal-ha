@@ -13,7 +13,7 @@
         "data_description": {
           "host": "Hostname (z. B. lgal-doser-e4f5.local) oder IP-Adresse.",
           "api_key": "Beginnt mit lgal_. Wird nur beim Anlegen einmal angezeigt.",
-          "control": "Aus = nur lesen: Home Assistant zeigt alle Werte, dosiert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar."
+          "control": "Aus = nur lesen: Home Assistant zeigt alle Werte, steuert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar."
         }
       },
       "zeroconf_confirm": {
@@ -24,7 +24,7 @@
           "control": "Steuerung und Einstellungen erlauben"
         },
         "data_description": {
-          "control": "Aus = nur lesen: Home Assistant zeigt alle Werte, dosiert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar."
+          "control": "Aus = nur lesen: Home Assistant zeigt alle Werte, steuert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar."
         }
       },
       "reauth_confirm": {
@@ -52,7 +52,8 @@
       "unknown": "Unerwarteter Fehler."
     },
     "create_entry": {
-      "default": "**{name}** ist eingerichtet. Wähle nur für **{name}** einen Bereich: Die Pumpenköpfe darunter übernehmen ihn, solange ihr eigener Bereich leer bleibt."
+      "default": "**{name}** ist eingerichtet.",
+      "doser": "**{name}** ist eingerichtet. Wähle nur für **{name}** einen Bereich: Die Pumpenköpfe darunter übernehmen ihn, solange ihr eigener Bereich leer bleibt."
     },
     "abort": {
       "already_configured": "Das Gerät ist bereits eingerichtet.",
@@ -66,14 +67,14 @@
     "step": {
       "init": {
         "title": "Optionen",
-        "description": "Mit Steuerung kann Home Assistant dosieren, stoppen, Zeitpläne und Einstellungen ändern und Firmware installieren. Ohne liest es nur: Die Einstellungen erscheinen als Sensoren. Das Gerät wird dafür mit den anderen Entitäten neu eingerichtet.",
+        "description": "Mit Steuerung kann Home Assistant Einstellungen ändern und Firmware installieren, beim Doser auch dosieren, stoppen und Zeitpläne ändern. Ohne liest es nur: Die Einstellungen erscheinen als Sensoren. Das Gerät wird dafür mit den anderen Entitäten neu eingerichtet.",
         "data": {
           "control": "Steuerung und Einstellungen erlauben",
           "web_ui": "Weboberfläche in der Seitenleiste"
         },
         "data_description": {
           "control": "Aus = nur lesen.",
-          "web_ui": "Zeigt die eigene Weboberfläche des Geräts unter „LG Aquatic Life“ in der Seitenleiste, nur für Administratoren, zu Hause und über Nabu Casa. Das Gerät fragt weiter nach seinem eigenen Admin-Passwort. Seine Seiten laufen dann unter der Adresse von Home Assistant: nur für ein Gerät einschalten, dem du vertraust. Braucht Firmware {min} oder neuer."
+          "web_ui": "Zeigt die eigene Weboberfläche des Geräts unter „LG Aquatic Life“ in der Seitenleiste, nur für Administratoren, zu Hause und über Nabu Casa. Das Gerät fragt weiter nach seinem eigenen Admin-Passwort. Seine Seiten laufen dann unter der Adresse von Home Assistant: nur für ein Gerät einschalten, dem du vertraust."
         }
       }
     },
@@ -195,6 +196,55 @@
       "heap_free": {
         "name": "Freier Speicher"
       },
+      "ph": {
+        "name": "pH"
+      },
+      "salinity": {
+        "name": "Salinität"
+      },
+      "conductivity": {
+        "name": "Leitfähigkeit"
+      },
+      "temperature": {
+        "name": "Temperatur"
+      },
+      "probe_state": {
+        "name": "Sonde",
+        "state": {
+          "ok": "Bereit",
+          "starting": "Startet",
+          "calibrating": "Kalibrierung",
+          "uncalibrated": "Nicht kalibriert",
+          "implausible": "Kein brauchbarer Wert",
+          "wrong_ezo": "Falscher EZO",
+          "no_ezo": "Kein EZO",
+          "off": "Aus"
+        }
+      },
+      "temperature_state": {
+        "name": "Temperaturfühler",
+        "state": {
+          "ok": "Bereit",
+          "starting": "Startet",
+          "calibrating": "Kalibrierung",
+          "implausible": "Kein brauchbarer Wert",
+          "off": "Aus",
+          "no_sensor": "Kein Fühler",
+          "no_converter": "Kein Wandler"
+        }
+      },
+      "condition": {
+        "name": "Zustand der Sonde",
+        "state": {
+          "good": "Gut",
+          "aging": "Altert",
+          "worn": "Verbraucht",
+          "doubtful": "Zweifelhaft"
+        }
+      },
+      "next_calibration": {
+        "name": "Nächste Kalibrierung"
+      },
       "daily_limit": {
         "name": "Tageslimit"
       },
@@ -221,6 +271,9 @@
       },
       "dose_amount": {
         "name": "Dosiermenge"
+      },
+      "fixed_celsius": {
+        "name": "Feste Temperatur"
       },
       "mode": {
         "name": "Betriebsart",
@@ -266,6 +319,20 @@
           "reject": "Ablehnen",
           "queue": "Warten",
           "ask": "Nachfragen"
+        }
+      },
+      "water": {
+        "name": "Wasser",
+        "state": {
+          "sea": "Meerwasser",
+          "fresh": "Süßwasser"
+        }
+      },
+      "temperature_source": {
+        "name": "Temperatur des Wassers",
+        "state": {
+          "sensor": "Vom Fühler",
+          "fixed": "Fester Wert"
         }
       },
       "led_night_start": {
@@ -349,6 +416,9 @@
       "supply_problem": {
         "name": "24-V-Versorgung"
       },
+      "supply": {
+        "name": "Versorgung"
+      },
       "live_connection": {
         "name": "Live-Verbindung"
       },
@@ -386,6 +456,9 @@
       },
       "dose_amount": {
         "name": "Dosiermenge"
+      },
+      "fixed_celsius": {
+        "name": "Feste Temperatur"
       }
     },
     "select": {
@@ -433,6 +506,20 @@
           "reject": "Ablehnen",
           "queue": "Warten",
           "ask": "Nachfragen"
+        }
+      },
+      "water": {
+        "name": "Wasser",
+        "state": {
+          "sea": "Meerwasser",
+          "fresh": "Süßwasser"
+        }
+      },
+      "temperature_source": {
+        "name": "Temperatur des Wassers",
+        "state": {
+          "sensor": "Vom Fühler",
+          "fixed": "Fester Wert"
         }
       }
     },
@@ -548,6 +635,9 @@
     },
     "pump_required": {
       "message": "Wähle ein Pumpen-Gerät oder den Doser zusammen mit einer Pumpennummer."
+    },
+    "doser_only": {
+      "message": "Diese Aktion gibt es nur für einen LGAL Doser."
     },
     "unknown_device": {
       "message": "Das ist kein Gerät der LG-Aquatic-Life-Integration (oder es ist nicht geladen)."
@@ -681,6 +771,9 @@
     "err_pump_running": {
       "message": "Nicht möglich, während eine Pumpe läuft."
     },
+    "err_calibration_running": {
+      "message": "Nicht möglich, während eine Kalibrierung läuft."
+    },
     "err_ota_in_progress": {
       "message": "Ein Firmware-Update läuft bereits."
     },
@@ -700,6 +793,9 @@
       "message": "Die Ersteinrichtung des Geräts ist nicht abgeschlossen."
     },
     "err_storage_error": {
+      "message": "Das Gerät konnte nicht speichern."
+    },
+    "err_storage_failed": {
       "message": "Das Gerät konnte nicht speichern."
     },
     "err_internal_error": {

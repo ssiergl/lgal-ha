@@ -68,6 +68,15 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
                 return identity
         return None
 
+    def _create(self, identity: DeviceIdentity, host: str, user_input: dict[str, Any]) -> ConfigFlowResult:
+        return self.async_create_entry(
+            title=identity.title,
+            data={CONF_HOST: host, CONF_API_KEY: user_input[CONF_API_KEY].strip()},
+            options={CONF_CONTROL: bool(user_input.get(CONF_CONTROL))},
+            description=device_type(identity.project).created,
+            description_placeholders={"name": identity.title},
+        )
+
     def _schema(self, defaults: Mapping[str, Any], with_host: bool = True, with_control: bool = False) -> vol.Schema:
         fields: dict[Any, Any] = {}
         if with_host:
@@ -89,12 +98,7 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
             if identity := await self._probe(host, user_input[CONF_API_KEY], errors):
                 await self.async_set_unique_id(identity.mac)
                 self._abort_if_unique_id_configured(updates={CONF_HOST: host, CONF_API_KEY: user_input[CONF_API_KEY].strip()})
-                return self.async_create_entry(
-                    title=identity.title,
-                    data={CONF_HOST: host, CONF_API_KEY: user_input[CONF_API_KEY].strip()},
-                    options={CONF_CONTROL: bool(user_input.get(CONF_CONTROL))},
-                    description_placeholders={"name": identity.title},
-                )
+                return self._create(identity, host, user_input)
         return self.async_show_form(
             step_id="user", data_schema=self._schema(user_input or {}, with_control=True), errors=errors
         )
@@ -149,12 +153,7 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
             if identity := await self._probe(self._host, user_input[CONF_API_KEY], errors):
                 await self.async_set_unique_id(identity.mac, raise_on_progress=False)
                 self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
-                return self.async_create_entry(
-                    title=identity.title,
-                    data={CONF_HOST: self._host, CONF_API_KEY: user_input[CONF_API_KEY].strip()},
-                    options={CONF_CONTROL: bool(user_input.get(CONF_CONTROL))},
-                    description_placeholders={"name": identity.title},
-                )
+                return self._create(identity, self._host, user_input)
         return self.async_show_form(
             step_id="zeroconf_confirm",
             data_schema=self._schema(user_input or {}, with_host=False, with_control=True),
@@ -204,7 +203,7 @@ class LgalOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        placeholders = {"min": ui_proxy.MIN_FIRMWARE, "version": "?"}
+        placeholders = {"min": "?", "version": "?"}  # of the error firmware_too_old
         if user_input is not None:
             web_ui = bool(user_input.get(CONF_WEB_UI))
             if web_ui and not self.config_entry.options.get(CONF_WEB_UI):
@@ -212,12 +211,15 @@ class LgalOptionsFlow(OptionsFlowWithReload):
                 entry = self.config_entry
                 api = LgalApi(async_get_clientsession(self.hass, family=ADDRESS_FAMILY), entry.data[CONF_HOST], entry.data[CONF_API_KEY])
                 try:
-                    placeholders["version"] = (await api.identify()).firmware or "?"
+                    identity = await api.identify()
                 except LgalError:
                     errors["base"] = "cannot_connect"
                 else:
-                    if not ui_proxy.firmware_supported(placeholders["version"]):
+                    dtype = device_type(identity.project)
+                    oldest = dtype.web_ui_firmware if dtype else "0"
+                    if not ui_proxy.firmware_supported(identity.firmware, oldest):
                         errors[CONF_WEB_UI] = "firmware_too_old"
+                        placeholders = {"min": oldest, "version": identity.firmware or "?"}
             if not errors:
                 return self.async_create_entry(
                     data={**self.config_entry.options, CONF_CONTROL: bool(user_input[CONF_CONTROL]), CONF_WEB_UI: web_ui}

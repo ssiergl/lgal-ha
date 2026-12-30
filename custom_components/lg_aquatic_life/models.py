@@ -12,8 +12,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .descriptions import ModelEntities
-from .doser import PROJECT as DOSER_PROJECT, DoserCoordinator
+from .doser import PROJECT as DOSER_PROJECT, WEB_UI_FIRMWARE as DOSER_WEB_UI_FIRMWARE, DoserCoordinator
 from .doser_entities import DOSER_ENTITIES
+from .meter import PROJECT as METER_PROJECT, MeterCoordinator
+from .meter_entities import METER_ENTITIES
 
 
 @dataclass(frozen=True)
@@ -22,10 +24,15 @@ class DeviceType:
     name: str
     coordinator: type
     entities: ModelEntities
+    web_ui_firmware: str = "0"  # the oldest firmware whose web interface works in the sidebar
+    created: str = "default"  # what the config flow says at the end: its text under create_entry
 
 
 DEVICE_TYPES: dict[str, DeviceType] = {
-    DOSER_PROJECT: DeviceType(DOSER_PROJECT, "LGAL Doser", DoserCoordinator, DOSER_ENTITIES),
+    DOSER_PROJECT: DeviceType(
+        DOSER_PROJECT, "LGAL Doser", DoserCoordinator, DOSER_ENTITIES, web_ui_firmware=DOSER_WEB_UI_FIRMWARE, created="doser",
+    ),
+    METER_PROJECT: DeviceType(METER_PROJECT, "LGAL Meter", MeterCoordinator, METER_ENTITIES),
 }
 
 

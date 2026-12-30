@@ -1,10 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fixtures: Home Assistant (pytest-homeassistant-custom-component) and the device mock of the
-firmware repository (``lgal_doser/tools/mock/doser.py``, a sibling checkout or LGAL_DOSER_REPO)."""
+"""Fixtures: Home Assistant (pytest-homeassistant-custom-component) and the device mocks of the firmware
+repositories: ``tools/mock/doser.py`` of lgal-doser and ``tools/mock/meter.py`` of lgal-meter, each a
+sibling checkout or in LGAL_DOSER_REPO, LGAL_METER_REPO."""
 
 from __future__ import annotations
 
+import functools
 import os
 import pathlib
 import re
@@ -16,9 +18,15 @@ import time
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DOSER_REPO = pathlib.Path(os.environ.get("LGAL_DOSER_REPO") or next(
-    (p for p in (ROOT.parent / "lgal_doser", ROOT.parent / "lgal-doser") if p.exists()), ROOT.parent / "lgal_doser"
-))
+
+
+def _repo(device: str) -> pathlib.Path:
+    folders = [ROOT.parent / f"lgal_{device}", ROOT.parent / f"lgal-{device}"]
+    named = os.environ.get(f"LGAL_{device.upper()}_REPO")
+    return pathlib.Path(named or next((p for p in folders if p.exists()), folders[0]))
+
+
+DOSER_REPO = _repo("doser")
 MAC = "aabbccdde4f5"  # of every device mock (lgal_core/tools/mock/sys_mock.py), as the integration writes it
 
 
@@ -33,11 +41,12 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _start_mock(settings: dict[str, str]):
-    mock = DOSER_REPO / "tools" / "mock" / "doser.py"
+def _start_mock(device: str, settings: dict[str, str]):
+    mock = _repo(device) / "tools" / "mock" / f"{device}.py"
     if not mock.exists():
         # in CI (LGAL_CI) a missing mock is an error, not a reason to skip
-        (pytest.fail if os.environ.get("LGAL_CI") else pytest.skip)(f"device mock not found at {mock} (set LGAL_DOSER_REPO)")
+        (pytest.fail if os.environ.get("LGAL_CI") else pytest.skip)(
+            f"device mock not found at {mock} (set LGAL_{device.upper()}_REPO)")
     port = _free_port()
     env = {**os.environ, **{f"MOCK_{name}": value for name, value in settings.items()}}
     proc = subprocess.Popen([sys.executable, str(mock), str(port)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -55,12 +64,12 @@ def _start_mock(settings: dict[str, str]):
 
 
 @pytest.fixture
-def start_mock(socket_enabled):
-    """Starts the firmware's device mock, its settings without MOCK_ (tools/mock/server.py of lgal-core) -> its host:port."""
+def mocks(socket_enabled):
+    """Starts the mock of a device, with its settings (tools/mock/server.py of lgal-core) without MOCK_ -> its host:port."""
     started = []
 
-    def start(**settings: str) -> str:
-        proc, host = _start_mock(settings)
+    def start(device: str, **settings: str) -> str:
+        proc, host = _start_mock(device, settings)
         started.append(proc)
         return host
 
@@ -68,6 +77,18 @@ def start_mock(socket_enabled):
     for proc in started:
         proc.kill()
         proc.wait()
+
+
+@pytest.fixture
+def start_mock(mocks):
+    """Starts a doser."""
+    return functools.partial(mocks, "doser")
+
+
+@pytest.fixture
+def start_meter(mocks):
+    """Starts a meter, an LGAL Meter pH unless KIND says something else."""
+    return functools.partial(mocks, "meter")
 
 
 @pytest.fixture

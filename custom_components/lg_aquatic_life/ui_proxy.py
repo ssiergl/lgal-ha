@@ -13,7 +13,7 @@ The device checks that a changing request comes from its own pages (Origin). Beh
 browser names Home Assistant's address, so the proxy checks Origin against that address itself and
 sends the request without it, as an app would. Only the device's session cookie goes to the device,
 its cookie path becomes the UI path of this device, and its redirects stay under it. The pages use
-relative addresses (firmware MIN_FIRMWARE or newer), so nothing in them is rewritten.
+relative addresses (firmware DeviceType.web_ui_firmware or newer), so nothing in them is rewritten.
 """
 
 from __future__ import annotations
@@ -40,9 +40,6 @@ from .const import ADDRESS_FAMILY, CONF_WEB_UI, DOMAIN, FRONTEND_URL, VERSION
 
 _LOGGER = logging.getLogger(__name__)
 
-# firmware whose pages use relative addresses (lgal_core: relative pages and redirects)
-MIN_FIRMWARE = "0.1.3-rc.2"
-
 BASE = f"/api/{DOMAIN}/ui"
 PANEL = "lgal-devices"  # sidebar address /lgal-devices
 COOKIE = "lgal_ui"  # Home Assistant's cookie for the UI path
@@ -59,10 +56,10 @@ DROP_RESPONSE = HOP | {"set-cookie", "location"}
 TIMEOUT = aiohttp.ClientTimeout(total=None, connect=10, sock_read=120)  # firmware upload, long downloads
 
 
-def firmware_supported(version: str | None) -> bool:
+def firmware_supported(version: str | None, oldest: str) -> bool:
     """Does the device's firmware serve its pages with relative addresses?"""
     try:
-        return AwesomeVersion(version or "0") >= AwesomeVersion(MIN_FIRMWARE)
+        return AwesomeVersion(version or "0") >= AwesomeVersion(oldest)
     except AwesomeVersionException:
         return False
 

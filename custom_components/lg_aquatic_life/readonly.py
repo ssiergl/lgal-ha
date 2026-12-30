@@ -57,6 +57,7 @@ def read_only_sensors(entities: ModelEntities) -> tuple[LgalSensorDescription, .
         LgalSensorDescription(
             **common(d), value_fn=d.value_fn, native_unit_of_measurement=d.native_unit_of_measurement,
             suggested_display_precision=_decimals(d.native_step),
+            device_class=SensorDeviceClass(d.device_class) if d.device_class else None,
         )
         for d in entities.numbers
     ]
@@ -84,16 +85,18 @@ def read_only_binary_sensors(entities: ModelEntities) -> tuple[LgalBinarySensorD
 
 
 @callback
-def async_remove_other_mode(hass: HomeAssistant, entry, entities: ModelEntities, control: bool) -> None:
-    """Remove the entities of the other mode and retired ones (they would stay as "no longer provided")."""
+def async_remove_other_mode(hass: HomeAssistant, entry, entities: ModelEntities, coordinator) -> None:
+    """Remove the entities of the other mode, retired ones and those the device has no longer (they would
+    stay as "no longer provided")."""
     registry = er.async_get(hass)
     sensor_keys = {d.key for d in read_only_sensors(entities)}
     binary_keys = {d.key for d in read_only_binary_sensors(entities)}
+    gone = {d.key for group in vars(entities).values() for d in group if d.gone_fn and d.gone_fn(coordinator, 0)}
     for reg in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = re.sub(r"^p\d+_", "", reg.unique_id.removeprefix(f"{entry.unique_id}_"))
-        if reg.domain == "button" and key in RETIRED_BUTTONS:
+        if key in gone or reg.domain == "button" and key in RETIRED_BUTTONS:
             stale = True
-        elif control:
+        elif coordinator.control:
             stale = (reg.domain == "sensor" and key in sensor_keys) or (reg.domain == "binary_sensor" and key in binary_keys)
         else:
             stale = reg.domain in CONTROL_DOMAINS

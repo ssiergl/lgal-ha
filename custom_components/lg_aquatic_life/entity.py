@@ -36,6 +36,7 @@ class LgalDescription(EntityDescription):
 
     pump: bool = False  # one entity per fitted pump
     exists_fn: Callable[[Any, int], bool] | None = None  # created only if this is true at setup
+    gone_fn: Callable[[Any, int], bool] | None = None  # true: the device cannot have it, one from before is removed
     available_fn: Callable[[Any, int], bool] | None = None
     attrs_fn: Callable[[Any, int], dict[str, Any] | None] | None = None
 

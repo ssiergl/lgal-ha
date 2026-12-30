@@ -29,6 +29,13 @@ DOSE_ALARM = {
         "pump_busy": t("Pump busy", "Pumpe beschäftigt"), "dose_too_small": t("Dose too small", "Dosis zu klein"),
         "dose_too_large": t("Dose too large", "Dosis zu groß"), "other": t("Other", "Sonstiges")}),
 }
+# LGAL Meter: the same words as in its web interface and over MQTT
+PROBE_STATE = {"ok": t("Ready", "Bereit"), "starting": t("Starting", "Startet"), "calibrating": t("Calibrating", "Kalibrierung"),
+    "uncalibrated": t("Not calibrated", "Nicht kalibriert"), "implausible": t("No usable value", "Kein brauchbarer Wert"),
+    "wrong_ezo": t("Wrong EZO", "Falscher EZO"), "no_ezo": t("No EZO", "Kein EZO"), "off": t("Off", "Aus")}
+TEMPERATURE_STATE = {**{k: PROBE_STATE[k] for k in ("ok", "starting", "calibrating", "implausible", "off")},
+    "no_sensor": t("No sensor", "Kein Fühler"), "no_converter": t("No converter", "Kein Wandler")}
+CONDITION = {"good": t("Good", "Gut"), "aging": t("Aging", "Altert"), "worn": t("Worn", "Verbraucht"), "doubtful": t("Doubtful", "Zweifelhaft")}
 DEVICE_EVENTS = {"system": t("System", "System"), "locks": t("Lock rules", "Sperrregeln"), "alarm": t("Alarm", "Alarm"), "alarm_end": t("Alarm ended", "Alarm beendet")}
 
 ENTITY = {
@@ -59,6 +66,14 @@ ENTITY = {
   "network": (t("Network", "Netzwerk"), {"lan": t("LAN", "LAN"), "wlan": t("Wi-Fi", "WLAN"), "none": t("None", "Keins")}),
   "time_source": (t("Time source", "Zeitquelle"), None),
   "heap_free": (t("Free memory", "Freier Speicher"), None),
+  "ph": (t("pH", "pH"), None),
+  "salinity": (t("Salinity", "Salinität"), None),
+  "conductivity": (t("Conductivity", "Leitfähigkeit"), None),
+  "temperature": (t("Temperature", "Temperatur"), None),
+  "probe_state": (t("Probe", "Sonde"), PROBE_STATE),
+  "temperature_state": (t("Temperature sensor", "Temperaturfühler"), TEMPERATURE_STATE),
+  "condition": (t("Probe condition", "Zustand der Sonde"), CONDITION),
+  "next_calibration": (t("Next calibration", "Nächste Kalibrierung"), None),
  },
  "binary_sensor": {
   "running": t("Running", "Läuft"),
@@ -76,6 +91,7 @@ ENTITY = {
   "warning": t("Warning", "Warnung"),
   "clock_problem": t("Clock", "Uhr"),
   "supply_problem": t("24 V supply", "24-V-Versorgung"),
+  "supply": t("Supply", "Versorgung"),
   "live_connection": t("Live connection", "Live-Verbindung"),
  },
  "number": {
@@ -88,6 +104,7 @@ ENTITY = {
   "retract_rev": t("Anti-drip retract", "Rückzug gegen Tropfen"),
   "led_night_brightness": t("LED night brightness", "LED-Helligkeit nachts"),
   "dose_amount": t("Dose amount", "Dosiermenge"),
+  "fixed_celsius": t("Fixed temperature", "Feste Temperatur"),
  },
  "select": {
   "mode": (t("Mode", "Betriebsart"), {"auto": t("Automatic", "Automatisch"), "manual_only": t("Manual only", "Nur manuell"), "disabled": t("Off", "Aus")}),
@@ -96,6 +113,8 @@ ENTITY = {
   "direction": (t("Direction", "Drehrichtung"), {"cw": t("Clockwise", "Im Uhrzeigersinn"), "ccw": t("Counter-clockwise", "Gegen den Uhrzeigersinn")}),
   "retract": (t("Retract", "Rückzug"), {"off": t("Off", "Aus"), "global": t("Default", "Standard"), "own": t("Own value", "Eigener Wert")}),
   "manual_during_lock": (t("Manual dose during lock time", "Manuelle Dosis in Sperrzeit"), {"reject": t("Reject", "Ablehnen"), "queue": t("Wait", "Warten"), "ask": t("Ask", "Nachfragen")}),
+  "water": (t("Water", "Wasser"), {"sea": t("Sea water", "Meerwasser"), "fresh": t("Fresh water", "Süßwasser")}),
+  "temperature_source": (t("Temperature of the water", "Temperatur des Wassers"), {"sensor": t("From the sensor", "Vom Fühler"), "fixed": t("Fixed value", "Fester Wert")}),
  },
  "switch": {"automatic": t("Schedule", "Zeitplan"), "led_night_mode": t("LED night mode", "LED-Nachtmodus")},
  "text": {"name": t("Name", "Name")},
@@ -153,6 +172,7 @@ CODES = {
  "no_slots": t("No scheduled doses in this period (a boost needs a schedule and automatic mode).", "Keine geplanten Dosen in diesem Zeitraum (Boost braucht einen Zeitplan und Automatik)."),
  "invalid_lock": t("Invalid lock rule.", "Ungültige Sperrregel."),
  "pump_running": t("Not possible while a pump runs.", "Nicht möglich, während eine Pumpe läuft."),
+ "calibration_running": t("Not possible while a calibration runs.", "Nicht möglich, während eine Kalibrierung läuft."),
  "ota_in_progress": t("A firmware update is already running.", "Ein Firmware-Update läuft bereits."),
  "ota_unconfirmed": t("The last update is still being checked. Please try again in a minute.", "Das letzte Update wird noch geprüft. Bitte in einer Minute noch einmal versuchen."),
  "no_source": t("The device has no update source.", "Das Gerät hat keine Update-Quelle."),
@@ -160,6 +180,7 @@ CODES = {
  "invalid_param": t("Invalid value: {message}", "Ungültiger Wert: {message}"),
  "setup_required": t("The initial setup of the device is not finished.", "Die Ersteinrichtung des Geräts ist nicht abgeschlossen."),
  "storage_error": t("The device could not save.", "Das Gerät konnte nicht speichern."),
+ "storage_failed": t("The device could not save.", "Das Gerät konnte nicht speichern."),
  "internal_error": t("Internal error of the device.", "Interner Fehler des Geräts."),
  "key_not_allowed": t("The API key of Home Assistant may only read this device. Create one with the access \"Control\" in the device's web interface and enter it with \"Reconfigure\".",
                       "Der API-Key von Home Assistant darf dieses Gerät nur lesen. Lege in der Weboberfläche des Geräts einen mit der Stufe „Steuern“ an und trage ihn über „Neu konfigurieren“ ein."),
@@ -174,6 +195,7 @@ EXCEPTIONS = {
  "no_container": t("The pump has no container size set.", "Für die Pumpe ist keine Behältergröße eingestellt."),
  "pump_not_fitted": t("Pump {pump} is not fitted.", "Pumpe {pump} ist nicht bestückt."),
  "pump_required": t("Select a pump device, or the doser together with a pump number.", "Wähle ein Pumpen-Gerät oder den Doser zusammen mit einer Pumpennummer."),
+ "doser_only": t("This action is for an LGAL Doser only.", "Diese Aktion gibt es nur für einen LGAL Doser."),
  "unknown_device": t("This is not a device of the LG Aquatic Life integration (or it is not loaded).", "Das ist kein Gerät der LG-Aquatic-Life-Integration (oder es ist nicht geladen)."),
  "schedule_incomplete": t("The schedule needs: {fields}", "Für den Zeitplan fehlt: {fields}"),
  "measured_required": t("Enter the measured amount.", "Gib die gemessene Menge an."),
@@ -252,14 +274,14 @@ CONFIG = {
            "data": {"host": t("Address", "Adresse"), "api_key": t("API key", "API-Key"), "control": t("Allow control and settings", "Steuerung und Einstellungen erlauben")},
            "data_description": {"host": t("Host name (e.g. lgal-doser-e4f5.local) or IP address.", "Hostname (z. B. lgal-doser-e4f5.local) oder IP-Adresse."),
                                 "api_key": t("Starts with lgal_. Shown only once when it is created.", "Beginnt mit lgal_. Wird nur beim Anlegen einmal angezeigt."),
-                                "control": t("Off = read only: Home Assistant shows every value but doses nothing and changes no setting. Can be changed later under Configure.",
-                             "Aus = nur lesen: Home Assistant zeigt alle Werte, dosiert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar.")}},
+                                "control": t("Off = read only: Home Assistant shows every value but controls nothing and changes no setting. Can be changed later under Configure.",
+                             "Aus = nur lesen: Home Assistant zeigt alle Werte, steuert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar.")}},
   "zeroconf_confirm": {"title": t("LG Aquatic Life device found", "LG-Aquatic-Life-Gerät gefunden"),
            "description": t("{name} was found at {host}. Create an API key at {url} (Settings → Sign-in → API keys, pro view) and enter it here.",
                             "{name} wurde unter {host} gefunden. Lege unter {url} einen API-Key an (Einstellungen → Anmeldung → API-Keys, Pro-Ansicht) und gib ihn hier ein."),
            "data": {"api_key": t("API key", "API-Key"), "control": t("Allow control and settings", "Steuerung und Einstellungen erlauben")},
-           "data_description": {"control": t("Off = read only: Home Assistant shows every value but doses nothing and changes no setting. Can be changed later under Configure.",
-                             "Aus = nur lesen: Home Assistant zeigt alle Werte, dosiert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar.")}},
+           "data_description": {"control": t("Off = read only: Home Assistant shows every value but controls nothing and changes no setting. Can be changed later under Configure.",
+                             "Aus = nur lesen: Home Assistant zeigt alle Werte, steuert aber nichts und ändert keine Einstellung. Später unter „Konfigurieren“ änderbar.")}},
   "reauth_confirm": {"title": t("New API key", "Neuer API-Key"),
            "description": t("The device at {host} refused the API key. Create a new one at {url} and enter it here.",
                             "Das Gerät unter {host} hat den API-Key abgelehnt. Lege unter {url} einen neuen an und gib ihn hier ein."),
@@ -277,8 +299,9 @@ CONFIG = {
   "unknown": t("Unexpected error.", "Unerwarteter Fehler."),
  },
  "create_entry": {
-  "default": t("**{name}** is set up. Choose an area for **{name}** only: its pump heads below take it over as long as their own area stays empty.",
-               "**{name}** ist eingerichtet. Wähle nur für **{name}** einen Bereich: Die Pumpenköpfe darunter übernehmen ihn, solange ihr eigener Bereich leer bleibt."),
+  "default": t("**{name}** is set up.", "**{name}** ist eingerichtet."),
+  "doser": t("**{name}** is set up. Choose an area for **{name}** only: its pump heads below take it over as long as their own area stays empty.",
+             "**{name}** ist eingerichtet. Wähle nur für **{name}** einen Bereich: Die Pumpenköpfe darunter übernehmen ihn, solange ihr eigener Bereich leer bleibt."),
  },
  "abort": {
   "already_configured": t("The device is already set up.", "Das Gerät ist bereits eingerichtet."),
@@ -292,15 +315,15 @@ CONFIG = {
 OPTIONS = {
  "step": {
   "init": {"title": t("Options", "Optionen"),
-           "description": t("With control, Home Assistant can dose, stop, change schedules and settings and install firmware. Without it, it only reads: the settings show as sensors. The device is set up again with the other entities.",
-                            "Mit Steuerung kann Home Assistant dosieren, stoppen, Zeitpläne und Einstellungen ändern und Firmware installieren. Ohne liest es nur: Die Einstellungen erscheinen als Sensoren. Das Gerät wird dafür mit den anderen Entitäten neu eingerichtet."),
+           "description": t("With control, Home Assistant can change settings and install firmware, and with a doser also dose, stop and change schedules. Without it, it only reads: the settings show as sensors. The device is set up again with the other entities.",
+                            "Mit Steuerung kann Home Assistant Einstellungen ändern und Firmware installieren, beim Doser auch dosieren, stoppen und Zeitpläne ändern. Ohne liest es nur: Die Einstellungen erscheinen als Sensoren. Das Gerät wird dafür mit den anderen Entitäten neu eingerichtet."),
            "data": {"control": t("Allow control and settings", "Steuerung und Einstellungen erlauben"),
                     "web_ui": t("Web interface in the sidebar", "Weboberfläche in der Seitenleiste")},
            "data_description": {
                "control": t("Off = read only.", "Aus = nur lesen."),
                # ui_proxy.py: the device's own pages through Home Assistant
-               "web_ui": t("Shows the device's own web interface under \"LG Aquatic Life\" in the sidebar, for administrators only, at home and through Nabu Casa. The device still asks for its own admin password. Its pages then run under the address of Home Assistant: turn it on only for a device you trust. Needs firmware {min} or newer.",
-                           "Zeigt die eigene Weboberfläche des Geräts unter „LG Aquatic Life“ in der Seitenleiste, nur für Administratoren, zu Hause und über Nabu Casa. Das Gerät fragt weiter nach seinem eigenen Admin-Passwort. Seine Seiten laufen dann unter der Adresse von Home Assistant: nur für ein Gerät einschalten, dem du vertraust. Braucht Firmware {min} oder neuer.")}},
+               "web_ui": t("Shows the device's own web interface under \"LG Aquatic Life\" in the sidebar, for administrators only, at home and through Nabu Casa. The device still asks for its own admin password. Its pages then run under the address of Home Assistant: turn it on only for a device you trust.",
+                           "Zeigt die eigene Weboberfläche des Geräts unter „LG Aquatic Life“ in der Seitenleiste, nur für Administratoren, zu Hause und über Nabu Casa. Das Gerät fragt weiter nach seinem eigenen Admin-Passwort. Seine Seiten laufen dann unter der Adresse von Home Assistant: nur für ein Gerät einschalten, dem du vertraust.")}},
  },
  "error": {
   "firmware_too_old": t("The device runs firmware {version}; the web interface in the sidebar needs {min} or newer. Update the firmware first.",

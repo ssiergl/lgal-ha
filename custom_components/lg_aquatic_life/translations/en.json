@@ -13,7 +13,7 @@
         "data_description": {
           "host": "Host name (e.g. lgal-doser-e4f5.local) or IP address.",
           "api_key": "Starts with lgal_. Shown only once when it is created.",
-          "control": "Off = read only: Home Assistant shows every value but doses nothing and changes no setting. Can be changed later under Configure."
+          "control": "Off = read only: Home Assistant shows every value but controls nothing and changes no setting. Can be changed later under Configure."
         }
       },
       "zeroconf_confirm": {
@@ -24,7 +24,7 @@
           "control": "Allow control and settings"
         },
         "data_description": {
-          "control": "Off = read only: Home Assistant shows every value but doses nothing and changes no setting. Can be changed later under Configure."
+          "control": "Off = read only: Home Assistant shows every value but controls nothing and changes no setting. Can be changed later under Configure."
         }
       },
       "reauth_confirm": {
@@ -52,7 +52,8 @@
       "unknown": "Unexpected error."
     },
     "create_entry": {
-      "default": "**{name}** is set up. Choose an area for **{name}** only: its pump heads below take it over as long as their own area stays empty."
+      "default": "**{name}** is set up.",
+      "doser": "**{name}** is set up. Choose an area for **{name}** only: its pump heads below take it over as long as their own area stays empty."
     },
     "abort": {
       "already_configured": "The device is already set up.",
@@ -66,14 +67,14 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "With control, Home Assistant can dose, stop, change schedules and settings and install firmware. Without it, it only reads: the settings show as sensors. The device is set up again with the other entities.",
+        "description": "With control, Home Assistant can change settings and install firmware, and with a doser also dose, stop and change schedules. Without it, it only reads: the settings show as sensors. The device is set up again with the other entities.",
         "data": {
           "control": "Allow control and settings",
           "web_ui": "Web interface in the sidebar"
         },
         "data_description": {
           "control": "Off = read only.",
-          "web_ui": "Shows the device's own web interface under \"LG Aquatic Life\" in the sidebar, for administrators only, at home and through Nabu Casa. The device still asks for its own admin password. Its pages then run under the address of Home Assistant: turn it on only for a device you trust. Needs firmware {min} or newer."
+          "web_ui": "Shows the device's own web interface under \"LG Aquatic Life\" in the sidebar, for administrators only, at home and through Nabu Casa. The device still asks for its own admin password. Its pages then run under the address of Home Assistant: turn it on only for a device you trust."
         }
       }
     },
@@ -195,6 +196,55 @@
       "heap_free": {
         "name": "Free memory"
       },
+      "ph": {
+        "name": "pH"
+      },
+      "salinity": {
+        "name": "Salinity"
+      },
+      "conductivity": {
+        "name": "Conductivity"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "probe_state": {
+        "name": "Probe",
+        "state": {
+          "ok": "Ready",
+          "starting": "Starting",
+          "calibrating": "Calibrating",
+          "uncalibrated": "Not calibrated",
+          "implausible": "No usable value",
+          "wrong_ezo": "Wrong EZO",
+          "no_ezo": "No EZO",
+          "off": "Off"
+        }
+      },
+      "temperature_state": {
+        "name": "Temperature sensor",
+        "state": {
+          "ok": "Ready",
+          "starting": "Starting",
+          "calibrating": "Calibrating",
+          "implausible": "No usable value",
+          "off": "Off",
+          "no_sensor": "No sensor",
+          "no_converter": "No converter"
+        }
+      },
+      "condition": {
+        "name": "Probe condition",
+        "state": {
+          "good": "Good",
+          "aging": "Aging",
+          "worn": "Worn",
+          "doubtful": "Doubtful"
+        }
+      },
+      "next_calibration": {
+        "name": "Next calibration"
+      },
       "daily_limit": {
         "name": "Daily limit"
       },
@@ -221,6 +271,9 @@
       },
       "dose_amount": {
         "name": "Dose amount"
+      },
+      "fixed_celsius": {
+        "name": "Fixed temperature"
       },
       "mode": {
         "name": "Mode",
@@ -266,6 +319,20 @@
           "reject": "Reject",
           "queue": "Wait",
           "ask": "Ask"
+        }
+      },
+      "water": {
+        "name": "Water",
+        "state": {
+          "sea": "Sea water",
+          "fresh": "Fresh water"
+        }
+      },
+      "temperature_source": {
+        "name": "Temperature of the water",
+        "state": {
+          "sensor": "From the sensor",
+          "fixed": "Fixed value"
         }
       },
       "led_night_start": {
@@ -349,6 +416,9 @@
       "supply_problem": {
         "name": "24 V supply"
       },
+      "supply": {
+        "name": "Supply"
+      },
       "live_connection": {
         "name": "Live connection"
       },
@@ -386,6 +456,9 @@
       },
       "dose_amount": {
         "name": "Dose amount"
+      },
+      "fixed_celsius": {
+        "name": "Fixed temperature"
       }
     },
     "select": {
@@ -433,6 +506,20 @@
           "reject": "Reject",
           "queue": "Wait",
           "ask": "Ask"
+        }
+      },
+      "water": {
+        "name": "Water",
+        "state": {
+          "sea": "Sea water",
+          "fresh": "Fresh water"
+        }
+      },
+      "temperature_source": {
+        "name": "Temperature of the water",
+        "state": {
+          "sensor": "From the sensor",
+          "fixed": "Fixed value"
         }
       }
     },
@@ -548,6 +635,9 @@
     },
     "pump_required": {
       "message": "Select a pump device, or the doser together with a pump number."
+    },
+    "doser_only": {
+      "message": "This action is for an LGAL Doser only."
     },
     "unknown_device": {
       "message": "This is not a device of the LG Aquatic Life integration (or it is not loaded)."
@@ -681,6 +771,9 @@
     "err_pump_running": {
       "message": "Not possible while a pump runs."
     },
+    "err_calibration_running": {
+      "message": "Not possible while a calibration runs."
+    },
     "err_ota_in_progress": {
       "message": "A firmware update is already running."
     },
@@ -700,6 +793,9 @@
       "message": "The initial setup of the device is not finished."
     },
     "err_storage_error": {
+      "message": "The device could not save."
+    },
+    "err_storage_failed": {
       "message": "The device could not save."
     },
     "err_internal_error": {
