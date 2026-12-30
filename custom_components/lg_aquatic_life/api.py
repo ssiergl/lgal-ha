@@ -112,10 +112,17 @@ class LgalApi:
         if self.host.startswith(("http://", "https://")):
             self.host = self.host.split("://", 1)[1]
         self._api_key = api_key.strip()
+        self._live: aiohttp.ClientWebSocketResponse | None = None
 
     @property
-    def base_url(self) -> str:
-        return f"http://{self.host}"
+    def address(self) -> str:
+        """Where requests go: the address of the live connection while it is open, else the host.
+
+        By name, every poll would look it up again. A router may still name an address the device had
+        earlier, and each such answer makes the device check its own name again.
+        """
+        peer = self._live.get_extra_info("peername") if self._live and not self._live.closed else None
+        return f"{peer[0]}:{peer[1]}" if peer and len(peer) == 2 else self.host  # two values: IPv4
 
     @property
     def headers(self) -> dict[str, str]:
@@ -144,10 +151,11 @@ class LgalApi:
         if body is not None:
             data = json.dumps(body)
             headers = {**headers, "Content-Type": "application/json"}
+        address = self.address
         try:
             async with self._session.request(
                 method,
-                f"{self.base_url}{path}",
+                f"http://{address}{path}",
                 params=query,
                 data=data,
                 headers=headers,
@@ -156,6 +164,10 @@ class LgalApi:
                 text = await resp.text()
                 status = resp.status
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as err:
+            if address != self.host and isinstance(err, aiohttp.ClientConnectorError):
+                # gone from there, e.g. from Wi-Fi to the cable. Nothing was sent: once more by name
+                self._live = None
+                return await self.request(method, path, params, body, timeout)
             raise LgalConnectionError(f"{self.host}: {err or type(err).__name__}") from err
 
         payload: Any = None
@@ -202,13 +214,14 @@ class LgalApi:
     async def ws_connect(self) -> aiohttp.ClientWebSocketResponse:
         """Open the live connection (status pushes, priming)."""
         try:
-            return await self._session.ws_connect(
-                f"{self.base_url}/api/v1/ws",
+            self._live = await self._session.ws_connect(
+                f"http://{self.host}/api/v1/ws",
                 headers=self.headers,
                 timeout=aiohttp.ClientWSTimeout(ws_close=5),
                 autoping=True,
                 heartbeat=None,  # the device sends a status frame at least every 10 s
             )
+            return self._live
         except aiohttp.WSServerHandshakeError as err:
             if err.status in (401, 403):
                 raise LgalAuthError("unauthorized", str(err)) from err

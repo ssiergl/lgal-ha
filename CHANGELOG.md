@@ -15,7 +15,8 @@ All notable changes to the Home Assistant integration. The format follows
 
 - The device was unavailable for half a minute again and again when the router still named an old IPv6
   address for it, as after the update of the doser from 0.1.7 to 0.1.8. The devices have IPv4 only, and
-  the integration asks for nothing else now.
+  the integration asks for nothing else now. While the live connection is open, all requests go to its
+  address, so the name is no longer looked up for every query.
 
 ## 0.7.2 – 2026-12-30
 

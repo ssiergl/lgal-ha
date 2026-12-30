@@ -139,7 +139,7 @@ class UiProxyView(HomeAssistantView):
         entry = self.hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.domain != DOMAIN or entry not in enabled_entries(self.hass, loaded=True):
             return None
-        return entry.runtime_data.api.host
+        return entry.runtime_data.api.address
 
     async def _handle(self, request: web.Request, entry_id: str, path: str) -> web.StreamResponse:
         if await _session_user(self.hass, request) is None:
