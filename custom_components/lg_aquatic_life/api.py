@@ -15,6 +15,7 @@ import asyncio
 import json
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 
 import aiohttp
@@ -59,6 +60,13 @@ def fmt_num(value: float) -> str:
     """A decimal for a query parameter: no exponent, at most three decimals (µl resolution)."""
     text = f"{float(value):.3f}".rstrip("0").rstrip(".")
     return text or "0"
+
+
+def utc_dt(value: Any) -> datetime | None:
+    """UTC seconds of the device as an aware datetime, None for 0/null."""
+    if not isinstance(value, (int, float)) or value <= 0:
+        return None
+    return datetime.fromtimestamp(value, tz=timezone.utc)
 
 
 @dataclass

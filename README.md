@@ -399,8 +399,10 @@ logger:
 A device type is chosen by `firmware.project` from `/api/v1/system/info`. A new one needs
 
 1. a coordinator subclass of `LgalCoordinator` (`coordinator.py`) that fills its data from the
-   device's endpoints (`doser.py` is the example),
-2. its entity descriptions in a `ModelEntities` (`doser_entities.py`),
+   device's endpoints (`doser.py` is the example); it reads by itself what every device has from its core
+   firmware: system info, status LED and firmware update,
+2. its entity descriptions in a `ModelEntities` (`doser_entities.py`), next to the ones every device has
+   (`core_entities.py`),
 3. an entry in `DEVICE_TYPES` (`models.py`), and the texts in `tools/gen_translations.py`.
 
 Config flow, discovery, API key handling, the live connection, translations of device errors,

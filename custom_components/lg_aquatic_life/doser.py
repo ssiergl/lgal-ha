@@ -25,16 +25,15 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
-from .api import DeviceIdentity, LgalApi, LgalApiError, LgalConnectionError
-from .const import DOMAIN, EVENT_DEVICE, MAX_PUMPS, SLOW_INTERVAL_S
-from .coordinator import LgalCoordinator, api_error_to_ha
+from .api import DeviceIdentity, LgalApi, LgalApiError, LgalConnectionError, utc_dt
+from .const import DOMAIN, EVENT_DEVICE, MAX_PUMPS
+from .coordinator import DeviceData, LgalCoordinator, api_error_to_ha
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,51 +61,29 @@ WARNING_ALARMS = ("dose_missed", "container_low", "tube_worn")
 
 
 @dataclass
-class DoserData:
+class DoserData(DeviceData):
     pumps: dict[int, dict[str, Any]] = field(default_factory=dict)  # GET /api/v1/pumps
     status: dict[int, dict[str, Any]] = field(default_factory=dict)  # GET /api/v1/schedule/status
     schedules: dict[int, dict[str, Any]] = field(default_factory=dict)  # GET /api/v1/pumps/schedule
-    clock_valid: bool = False
     now: int | None = None  # device time (UTC seconds) of the last status
     now_local: str | None = None
-    info: dict[str, Any] = field(default_factory=dict)  # GET /api/v1/system/info
-    release: dict[str, Any] | None = None  # GET /api/v1/ota/release
-    ota: dict[str, Any] | None = None  # GET /api/v1/ota/status
-    led: dict[str, Any] | None = None  # GET /api/v1/system/led
     locks: dict[str, Any] | None = None  # GET /api/v1/schedule/locks
     live_seq: int | None = None
-
-
-def utc_dt(value: Any) -> datetime | None:
-    """UTC seconds of the device as an aware datetime, None for 0/null."""
-    if not isinstance(value, (int, float)) or value <= 0:
-        return None
-    return datetime.fromtimestamp(value, tz=timezone.utc)
 
 
 class DoserCoordinator(LgalCoordinator[DoserData]):
     """One LGAL Doser."""
 
-    MODEL_NAME = "LGAL Doser"
-
     def __init__(self, hass: HomeAssistant, entry, api: LgalApi, identity: DeviceIdentity) -> None:
         super().__init__(hass, entry, api, identity)
-        self.fitted: tuple[int, ...] = ()  # pumps with entities, fixed for the life of the entry
-        self._slow_at = 0.0  # monotonic time of the last slow refresh
-        self._slow_forced = True
         self._hist_cursor: int | None = None
         self._hist_seen: set[tuple] = set()
         self.event_listeners: list[Callable[[dict[str, Any]], None]] = []
-        self.pump_device_ids: dict[int, str] = {}  # pump -> device registry id
         self._prime: dict[int, _Priming] = {}
         self._known_names: dict[int, str] = {}
         self.dose_amounts: dict[int, float] = {}  # pump -> amount of the "Dose" button (number entity)
 
     # -- polling --------------------------------------------------------------------------
-
-    def schedule_slow_refresh(self) -> None:
-        """Also read schedules, info and update state on the next refresh."""
-        self._slow_forced = True
 
     async def _async_update_data(self) -> DoserData:
         old = self.data
@@ -121,38 +98,20 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         if not self.fitted:
             self.fitted = tuple(n for n, p in sorted(data.pumps.items()) if p.get("fitted") and 1 <= n <= MAX_PUMPS)
 
-        slow = self._slow_forced or time.monotonic() - self._slow_at >= SLOW_INTERVAL_S
-        if slow:
-            self._slow_forced = False
-            self._slow_at = time.monotonic()
-            data.info = await self._guard(self.api.system_info()) or {}
+        if await self._read_core(data):
             data.schedules = dict(data.schedules)
             for n in self.fitted:
                 try:
                     data.schedules[n] = await self._guard(self.api.get("/api/v1/pumps/schedule", pump=n))
                 except Exception:  # noqa: BLE001 - one broken schedule must not hide the rest
                     _LOGGER.debug("Schedule of pump %s not readable", n, exc_info=True)
-            data.release = await self._optional("/api/v1/ota/release")
-            data.led = await self._optional("/api/v1/system/led")
             data.locks = await self._optional("/api/v1/schedule/locks")
-            data.ota = await self._optional("/api/v1/ota/status")
-        elif data.ota and data.ota.get("state") in ("running", "rebooting"):
-            data.ota = await self._optional("/api/v1/ota/status")
         if data.schedules and data.now_local and old and old.now_local and data.now_local[:10] != old.now_local[:10]:
-            self._slow_forced = True  # a new day: today's slots change
+            self.schedule_slow_refresh()  # a new day: today's slots change
 
         await self._read_history(data)
         self._sync_pump_names(data)
         return data
-
-    async def _optional(self, path: str) -> dict[str, Any] | None:
-        """A read that may fail without failing the whole update (e.g. no update source)."""
-        try:
-            result = await self.api.get(path)
-        except LgalApiError as err:
-            _LOGGER.debug("%s: %s", path, err)
-            return None
-        return result if isinstance(result, dict) else None
 
     # -- history -> events ---------------------------------------------------------------
 
@@ -290,8 +249,9 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
     def schedule(self, n: int) -> dict[str, Any]:
         return (self.data.schedules.get(n) if self.data else None) or {}
 
-    def info(self) -> dict[str, Any]:
-        return (self.data.info if self.data else None) or {}
+    def layout(self) -> tuple[Any, ...]:
+        pumps = self.data.pumps if self.data else {}
+        return *super().layout(), tuple(n for n, p in sorted(pumps.items()) if p.get("fitted")) or self.fitted
 
     def dose_alarm(self, n: int) -> dict[str, Any]:
         """``level`` and ``reason`` of the pump's dose alarm, which the device keeps until a dose runs."""
@@ -339,7 +299,7 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         return self.pump_alarms(n)["container_empty"] and (self.pump(n).get("container") or {}).get("on_empty") == "pause"
 
     def device_alarms(self) -> dict[str, Any]:
-        """critical / warning of the device plus the condition codes (like the MQTT state)."""
+        """Also of the pumps, their codes with the number of the pump (like the MQTT state)."""
         info = self.info()
         time_info = info.get("time") or {}
         supply = (info.get("supply") or {}).get("state")
@@ -440,29 +400,6 @@ class DoserCoordinator(LgalCoordinator[DoserData]):
         if self.data is not None and isinstance(result, dict):
             self.data.locks = result
         self.async_update_listeners()
-
-    async def async_led(self, night: dict[str, Any]) -> None:
-        result = await self.async_command(self.api.put("/api/v1/system/led", {"night": night}), refresh=False)
-        if self.data is not None and isinstance(result, dict):
-            self.data.led = result
-        else:
-            self.schedule_slow_refresh()
-            await self.async_refresh()
-        self.async_update_listeners()
-
-    async def async_install_update(self) -> None:
-        await self.async_command(self.api.post("/api/v1/ota/release/install"), refresh=False)
-        self.schedule_slow_refresh()
-        await self.async_refresh()
-
-    async def async_check_update(self) -> None:
-        await self.async_command(self.api.post("/api/v1/ota/release/check"), refresh=False)
-        await asyncio.sleep(3)
-        self.schedule_slow_refresh()
-        await self.async_refresh()
-
-    async def async_reboot(self) -> None:
-        await self.async_command(self.api.post("/api/v1/system/reboot"), refresh=False)
 
     async def async_history(self, **params: Any) -> dict[str, Any]:
         return await self.async_command(self.api.get("/api/v1/history", **params), refresh=False)

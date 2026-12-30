@@ -22,7 +22,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry) -> dict
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
         "device_type": rt.device_type.project,
-        "fitted": list(getattr(coordinator, "fitted", ())),
+        "fitted": list(coordinator.fitted),
         "live_connection": coordinator.ws_connected,
         "data": async_redact_data(data, TO_REDACT),
     }

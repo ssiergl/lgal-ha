@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Base coordinator shared by all LG Aquatic Life device types.
 
-A device type (see ``models.py``) subclasses :class:`LgalCoordinator` and fills ``data`` from
-its own endpoints. The base keeps the live WebSocket open (reconnecting with a back-off), turns
-authentication failures into a re-authentication flow and offers ``async_command`` for writes.
+A device type (see ``models.py``) subclasses :class:`LgalCoordinator` and :class:`DeviceData` and
+fills ``data`` from its own endpoints. The base reads what every device has from its core firmware,
+keeps the live WebSocket open (reconnecting with a back-off), turns authentication failures into a
+re-authentication flow and offers ``async_command`` for writes.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
@@ -25,7 +27,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError, 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import DeviceIdentity, LgalApi, LgalApiError, LgalAuthError, LgalConnectionError, LgalSetupRequired
-from .const import DOMAIN, SCAN_INTERVAL_NO_WS_S, SCAN_INTERVAL_S
+from .const import DOMAIN, SCAN_INTERVAL_NO_WS_S, SCAN_INTERVAL_S, SLOW_INTERVAL_S
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,10 +36,19 @@ WS_PING_INTERVAL = 25  # keeps our connection "recent" so the device never close
 WS_BACKOFF_MAX = 60
 
 
-class LgalCoordinator[DataT](DataUpdateCoordinator[DataT]):
-    """Polls REST, takes pushes over the WebSocket."""
+@dataclass
+class DeviceData:
+    """What every device has from its core firmware."""
 
-    MODEL_NAME = "LG Aquatic Life"
+    clock_valid: bool = False
+    info: dict[str, Any] = field(default_factory=dict)  # GET /api/v1/system/info
+    release: dict[str, Any] | None = None  # GET /api/v1/ota/release
+    ota: dict[str, Any] | None = None  # GET /api/v1/ota/status
+    led: dict[str, Any] | None = None  # GET /api/v1/system/led
+
+
+class LgalCoordinator[DataT: DeviceData](DataUpdateCoordinator[DataT]):
+    """Polls REST, takes pushes over the WebSocket."""
 
     def __init__(
         self,
@@ -63,6 +74,76 @@ class LgalCoordinator[DataT](DataUpdateCoordinator[DataT]):
         self._stopping = False
         self.controller_device_id: str | None = None  # set in async_setup_entry
         self.control = True  # False: read only (the integration's option), set in async_setup_entry
+        # pumps with entities, each a device of its own; fixed for the life of the entry
+        self.fitted: tuple[int, ...] = ()
+        self.pump_device_ids: dict[int, str] = {}  # pump -> device registry id
+        self._slow_at = 0.0  # monotonic time of the last slow refresh
+        self._slow_forced = True
+
+    # -- what every device has ------------------------------------------------------------
+
+    def schedule_slow_refresh(self) -> None:
+        """Also read what seldom changes on the next refresh: system info, update state, LED, ..."""
+        self._slow_forced = True
+
+    async def _read_core(self, data: DataT) -> bool:
+        """Read what every device has into ``data``, every 5 minutes. True when it was time for it: then
+        the device type reads what seldom changes as well."""
+        slow = self._slow_forced or time.monotonic() - self._slow_at >= SLOW_INTERVAL_S
+        if slow:
+            self._slow_forced = False
+            self._slow_at = time.monotonic()
+            data.info = await self._guard(self.api.system_info()) or {}
+            data.release = await self._optional("/api/v1/ota/release")
+            data.led = await self._optional("/api/v1/system/led")
+            data.ota = await self._optional("/api/v1/ota/status")
+        elif data.ota and data.ota.get("state") in ("running", "rebooting"):
+            data.ota = await self._optional("/api/v1/ota/status")
+        return slow
+
+    async def _optional(self, path: str) -> dict[str, Any] | None:
+        """A read that may fail without failing the whole update (e.g. no update source)."""
+        try:
+            result = await self.api.get(path)
+        except LgalApiError as err:
+            _LOGGER.debug("%s: %s", path, err)
+            return None
+        return result if isinstance(result, dict) else None
+
+    def info(self) -> dict[str, Any]:
+        return (self.data.info if self.data else None) or {}
+
+    def layout(self) -> tuple[Any, ...]:
+        """What decides which entities there are. It changes with a restart of the device at the most;
+        then the entry is set up again. A device type adds its own."""
+        return ((self.info().get("firmware") or {}).get("version") or self.identity.firmware,)
+
+    def device_alarms(self) -> dict[str, Any]:
+        """``critical`` and ``warning`` as the status LED shows them, and the codes of the ``conditions``."""
+        raise NotImplementedError
+
+    async def async_led(self, night: dict[str, Any]) -> None:
+        result = await self.async_command(self.api.put("/api/v1/system/led", {"night": night}), refresh=False)
+        if self.data is not None and isinstance(result, dict):
+            self.data.led = result
+        else:
+            self.schedule_slow_refresh()
+            await self.async_refresh()
+        self.async_update_listeners()
+
+    async def async_install_update(self) -> None:
+        await self.async_command(self.api.post("/api/v1/ota/release/install"), refresh=False)
+        self.schedule_slow_refresh()
+        await self.async_refresh()
+
+    async def async_check_update(self) -> None:
+        await self.async_command(self.api.post("/api/v1/ota/release/check"), refresh=False)
+        await asyncio.sleep(3)
+        self.schedule_slow_refresh()
+        await self.async_refresh()
+
+    async def async_reboot(self) -> None:
+        await self.async_command(self.api.post("/api/v1/system/reboot"), refresh=False)
 
     # -- errors -------------------------------------------------------------------------
 

@@ -214,7 +214,7 @@ def build_schedule(data: dict[str, Any], current: dict[str, Any]) -> dict[str, A
 async def _handle(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     name = call.service
     coordinator, pump = _resolve(hass, call, name in NEEDS_PUMP)
-    if name not in RESPONSE_ONLY and not getattr(coordinator, "control", True):
+    if name not in RESPONSE_ONLY and not coordinator.control:
         # read only (the integration's option): reading the history and the boost preview only
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="read_only")
     data = call.data

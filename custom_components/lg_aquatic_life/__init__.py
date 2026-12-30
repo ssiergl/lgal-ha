@@ -140,7 +140,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool
     else:
         controller = registry.async_get_or_create(config_entry_id=entry.entry_id, **info)
     coordinator.controller_device_id = controller.id
-    for n in getattr(coordinator, "fitted", ()):
+    for n in coordinator.fitted:
         child = registry.async_get_or_create_child(
             config_entry_id=entry.entry_id,
             identifiers={(DOMAIN, f"{identity.mac}_p{n}")},
@@ -172,22 +172,16 @@ def _remove_stale_pumps(hass: HomeAssistant, entry: ConfigEntry, coordinator) ->
 
 
 def _reload_on_change(hass: HomeAssistant, entry: ConfigEntry, coordinator):
-    """Reload when the device reports another fitting or firmware, which can bring entities of its own
-    (both change only with a restart)."""
-    firmware = coordinator.identity.firmware
+    """Reload when the device reports another firmware or, a doser, other fitted pumps: that can bring
+    entities of its own."""
+    layout = coordinator.layout()
 
     @callback
     def _check() -> None:
-        nonlocal firmware
-        data = coordinator.data
-        if data is None or not hasattr(coordinator, "fitted") or not data.pumps:
-            return
-        fitted = tuple(n for n, p in sorted(data.pumps.items()) if p.get("fitted")) or coordinator.fitted
-        version = (coordinator.info().get("firmware") or {}).get("version") or firmware
-        if (fitted, version) != (coordinator.fitted, firmware):
-            _LOGGER.info("%s: fitted pumps %s -> %s, firmware %s -> %s, reloading", entry.title,
-                         coordinator.fitted, fitted, firmware, version)
-            coordinator.fitted, firmware = fitted, version  # once
+        nonlocal layout
+        if (now := coordinator.layout()) != layout:
+            _LOGGER.info("%s: firmware and fitting %s -> %s, reloading", entry.title, layout, now)
+            layout = now  # once
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     return _check
