@@ -28,6 +28,10 @@ All notable changes to the Home Assistant integration. The format follows
 
 - After a firmware update of the device, the entities it brings and the new version on the device's page
   appeared only with the next start of Home Assistant. The integration reloads by itself now.
+- An API key with the access "Read only" (doser firmware 0.1.8) was taken for a wrong one: with control
+  allowed in Home Assistant, the first command ended in "The API key was refused" and asked for a new
+  key, although the values kept coming. Now the message says that the key may only read, and the sign-in
+  stays. The access "Control" is enough for everything the integration does.
 
 ## 0.7.1 – 2026-12-24
 
@@ -40,10 +44,6 @@ All notable changes to the Home Assistant integration. The format follows
 
 ### Fixed
 
-- An API key with the access "Read only" (doser firmware 0.1.8) was taken for a wrong one: with control
-  allowed in Home Assistant, the first command ended in "The API key was refused" and asked for a new
-  key, although the values kept coming. Now the message says that the key may only read, and the sign-in
-  stays. The access "Control" is enough for everything the integration does.
 - Cards, read only: the overview, a pump's card and the pages of the dashboard template called the
   pumps "Pump 1" to "Pump 5" instead of by their names. They show the names now, as with control,
   and keep them while the doser cannot be reached.
