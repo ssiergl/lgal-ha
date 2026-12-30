@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import socket
+
 DOMAIN = "lg_aquatic_life"
 VERSION = "0.7.2"  # keep in sync with manifest.json (cache buster of the cards)
 
@@ -24,6 +26,10 @@ CARD_FILES = ("lgal-cards.js",)
 
 # Event fired on the bus for every history entry of a device.
 EVENT_DEVICE = f"{DOMAIN}_event"
+
+# The devices have IPv4 only. A router may still list an IPv6 address of an earlier firmware for the
+# name of the device, and Home Assistant would try nothing else while it knows no other address.
+ADDRESS_FAMILY = socket.AF_INET
 
 MAX_PUMPS = 5  # doser::kMaxPumps: records, API and UI are sized for five pumps on every board
 

@@ -18,7 +18,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .api import DeviceIdentity, LgalApi, LgalAuthError, LgalConnectionError, LgalError, LgalSetupRequired
-from .const import CONF_API_KEY, CONF_CONTROL, CONF_WEB_UI, DOMAIN, VENDOR
+from .const import ADDRESS_FAMILY, CONF_API_KEY, CONF_CONTROL, CONF_WEB_UI, DOMAIN, VENDOR
 from .models import device_type
 from . import ui_proxy
 
@@ -43,7 +43,7 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
         self._name: str | None = None
 
     async def _probe(self, host: str, api_key: str, errors: dict[str, str]) -> DeviceIdentity | None:
-        api = LgalApi(async_get_clientsession(self.hass), host, api_key)
+        api = LgalApi(async_get_clientsession(self.hass, family=ADDRESS_FAMILY), host, api_key)
         try:
             identity = await api.identify()
         except LgalAuthError:
@@ -192,7 +192,7 @@ class LgalOptionsFlow(OptionsFlowWithReload):
             if web_ui and not self.config_entry.options.get(CONF_WEB_UI):
                 # the firmware the device runs now (an update since the setup counts)
                 entry = self.config_entry
-                api = LgalApi(async_get_clientsession(self.hass), entry.data[CONF_HOST], entry.data[CONF_API_KEY])
+                api = LgalApi(async_get_clientsession(self.hass, family=ADDRESS_FAMILY), entry.data[CONF_HOST], entry.data[CONF_API_KEY])
                 try:
                     placeholders["version"] = (await api.identify()).firmware or "?"
                 except LgalError:

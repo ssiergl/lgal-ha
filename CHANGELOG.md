@@ -9,6 +9,14 @@ All notable changes to the Home Assistant integration. The format follows
 `custom_components/lg_aquatic_life/manifest.json`. The versions up to 0.7.0 are described in their
 [releases](https://github.com/ssiergl/lgal-ha/releases).
 
+## Unreleased – 0.7.3
+
+### Fixed
+
+- The device was unavailable for half a minute again and again when the router still named an old IPv6
+  address for it, as after the update of the doser from 0.1.7 to 0.1.8. The devices have IPv4 only, and
+  the integration asks for nothing else now.
+
 ## 0.7.2 – 2026-12-30
 
 ### Added

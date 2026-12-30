@@ -36,7 +36,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from multidict import CIMultiDict
 
-from .const import CONF_WEB_UI, DOMAIN, FRONTEND_URL, VERSION
+from .const import ADDRESS_FAMILY, CONF_WEB_UI, DOMAIN, FRONTEND_URL, VERSION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -133,7 +133,7 @@ class UiProxyView(HomeAssistantView):
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         # own session without a cookie jar: no device cookie is kept between browsers
-        self.session = async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar())
+        self.session = async_create_clientsession(hass, family=ADDRESS_FAMILY, cookie_jar=aiohttp.DummyCookieJar())
 
     def _host(self, entry_id: str) -> str | None:
         entry = self.hass.config_entries.async_get_entry(entry_id)

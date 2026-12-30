@@ -20,7 +20,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .api import LgalApi, LgalAuthError, LgalConnectionError, LgalError, LgalSetupRequired
 from .config_flow import control_allowed
-from .const import CARD_FILES, CONF_API_KEY, DOMAIN, FRONTEND_URL, VERSION
+from .const import ADDRESS_FAMILY, CARD_FILES, CONF_API_KEY, DOMAIN, FRONTEND_URL, VERSION
 from .entity import async_fix_entity_ids, controller_device_info
 from .frontend_resource import async_ensure_resource, async_remove_resources
 from .models import DeviceType, device_type
@@ -102,7 +102,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: LgalConfigEntry) -> bool:
     """Connect to the device and set up its entities."""
-    api = LgalApi(async_get_clientsession(hass), entry.data[CONF_HOST], entry.data[CONF_API_KEY])
+    api = LgalApi(async_get_clientsession(hass, family=ADDRESS_FAMILY), entry.data[CONF_HOST], entry.data[CONF_API_KEY])
     try:
         identity = await api.identify()
     except LgalAuthError as err:
