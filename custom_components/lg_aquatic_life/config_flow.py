@@ -112,10 +112,10 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
             known = entry.data.get(CONF_HOST, "")
             same_id = bool(short_id and entry.unique_id and entry.unique_id.endswith(short_id))
             if known in (host, hostname, f"{hostname}.local") or same_id:
-                if same_id and _is_ip(known) and known != host:
-                    # added by IP address and the address changed (DHCP)
-                    self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOST: host})
-                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                # added by IP address: the address may have changed (DHCP)
+                if same_id and _is_ip(known) and (new := await self._current_address(entry, discovery_info)):
+                    if self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOST: new}):
+                        self.hass.config_entries.async_schedule_reload(entry.entry_id)
                 return self.async_abort(reason="already_configured")
         self._host = f"{hostname}.local" if hostname else host
         self._name = discovery_info.name.split(".")[0] or hostname
@@ -123,6 +123,24 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         self.context["title_placeholders"] = {"name": self._name}
         return await self.async_step_zeroconf_confirm()
+
+    async def _current_address(self, entry: ConfigEntry, info: ZeroconfServiceInfo) -> str | None:
+        """The announced address where the device of this entry answers, None if nothing new is announced.
+
+        A router may also name an address the device had earlier, so none is taken over unchecked.
+        """
+        known = entry.data[CONF_HOST]
+        addresses = [str(ip) for ip in info.ip_addresses if ip.version == 4]
+        if addresses == [known]:
+            return None
+        for host in sorted(addresses, key=lambda address: address != known):  # the known one first
+            api = LgalApi(async_get_clientsession(self.hass, family=ADDRESS_FAMILY), host, entry.data[CONF_API_KEY])
+            try:
+                if (await api.identify()).mac == entry.unique_id:
+                    return host
+            except LgalError as err:
+                _LOGGER.debug("%s does not answer at the announced address %s: %s", entry.title, host, err)
+        return None
 
     async def async_step_zeroconf_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}

@@ -18,7 +18,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import slugify
 
-from custom_components.lg_aquatic_life.api import LgalApi
+from custom_components.lg_aquatic_life.api import DeviceIdentity, LgalApi, LgalConnectionError, identity_from_info
 from custom_components.lg_aquatic_life.const import DOMAIN
 
 MAC = "aabbcc001122"  # the mock's MAC AA:BB:CC:00:11:22
@@ -584,13 +584,13 @@ async def test_config_flow_unreachable(hass: HomeAssistant, socket_enabled) -> N
     assert result["errors"] == {"base": "cannot_connect"}
 
 
-def _zeroconf(vendor: str = "LG Aquatic Life", short_id: str = "1122"):
+def _zeroconf(vendor: str = "LG Aquatic Life", short_id: str = "1122", addresses: tuple[str, ...] = ("192.0.2.10",)):
     from ipaddress import ip_address
 
     from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
     return ZeroconfServiceInfo(
-        ip_address=ip_address("192.0.2.10"), ip_addresses=[ip_address("192.0.2.10")], port=80,
+        ip_address=ip_address(addresses[0]), ip_addresses=[ip_address(a) for a in addresses], port=80,
         hostname=f"lgal-doser-{short_id}.local.", type="_http._tcp.local.",
         name=f"LGAL Doser {short_id}._http._tcp.local.",
         properties={"vendor": vendor, "type": "doser", "id": short_id},
@@ -606,14 +606,35 @@ async def test_zeroconf_discovery(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "zeroconf"}, data=_zeroconf(vendor="Other"))
     assert result["type"] == "abort" and result["reason"] == "not_lgal"
 
-    # known device added by IP: the new address is taken over
-    entry = MockConfigEntry(domain=DOMAIN, unique_id="aabbcc001122", data={"host": "192.0.2.99", "api_key": "lgal_x"})
+    # known device added by IP: the new address is taken over, not the old one a router still names
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=MAC, data={"host": "192.0.2.99", "api_key": "lgal_x"})
     entry.add_to_hass(hass)
-    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
-        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "zeroconf"}, data=_zeroconf())
-    assert result["type"] == "abort" and result["reason"] == "already_configured"
-    assert entry.data["host"] == "192.0.2.10"
-    reload.assert_called_once_with(entry.entry_id)
+    asked: list[str] = []
+
+    async def identify(api: LgalApi) -> DeviceIdentity:
+        asked.append(api.host)
+        if api.host != "192.0.2.10":
+            raise LgalConnectionError("no answer")
+        return identity_from_info({"device": {"mac": "AA:BB:CC:00:11:22"}})
+
+    async def announce(*addresses: str) -> None:
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "zeroconf"}, data=_zeroconf(addresses=addresses))
+        assert result["type"] == "abort" and result["reason"] == "already_configured"
+
+    with patch.object(LgalApi, "identify", identify), patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await announce("192.0.2.7")
+        assert entry.data["host"] == "192.0.2.99", "the device does not answer at the announced address"
+        reload.assert_not_called()
+        await announce("192.0.2.7", "fe80::1", "192.0.2.10")
+        assert entry.data["host"] == "192.0.2.10"
+        reload.assert_called_once_with(entry.entry_id)
+        assert asked == ["192.0.2.7", "192.0.2.7", "192.0.2.10"]
+        await announce("192.0.2.7", "192.0.2.10")
+        assert asked[3:] == ["192.0.2.10"], "the known address first"
+        await announce("192.0.2.10")
+        assert entry.data["host"] == "192.0.2.10" and len(asked) == 4, "nothing new announced"
+        reload.assert_called_once()
 
 
 async def test_read_only_and_switching_to_control(hass: HomeAssistant, mock_device: str) -> None:

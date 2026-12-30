@@ -17,6 +17,8 @@ All notable changes to the Home Assistant integration. The format follows
   address for it, as after the update of the doser from 0.1.7 to 0.1.8. The devices have IPv4 only, and
   the integration asks for nothing else now. While the live connection is open, all requests go to its
   address, so the name is no longer looked up for every query.
+- A device added by IP address was moved to an address it no longer had when the router still named that
+  one. A new address is taken over only when the device answers there.
 
 ## 0.7.2 – 2026-12-30
 
