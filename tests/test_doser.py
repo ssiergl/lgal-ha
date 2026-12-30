@@ -21,7 +21,7 @@ from homeassistant.util import slugify
 from custom_components.lg_aquatic_life.api import DeviceIdentity, LgalApi, LgalConnectionError, identity_from_info
 from custom_components.lg_aquatic_life.const import DOMAIN
 
-MAC = "aabbcc001122"  # the mock's MAC AA:BB:CC:00:11:22
+from conftest import MAC
 
 
 async def _setup(hass: HomeAssistant, host: str) -> MockConfigEntry:
@@ -321,15 +321,18 @@ async def test_device_errors_are_translated(hass: HomeAssistant, mock_device: st
     await hass.services.async_call(DOMAIN, "dose", {"device_id": pump1, "amount": 1, "lock": "override"}, blocking=True)
     assert (await _get(mock_device, "/api/v1/pumps"))["pumps"][0]["activity"] == "dosing"
     await hass.services.async_call(DOMAIN, "stop", {"device_id": pump1}, blocking=True)
-    # an update while the device still checks the last one (firmware 0.1.8)
-    async with aiohttp.ClientSession() as web, web.post(f"http://{mock_device}/mock/firmware?unconfirmed=1") as r:
-        assert r.status == 200
-    with pytest.raises(HomeAssistantError) as err:
-        await coordinator.async_install_update()
-    assert err.value.translation_key == "err_ota_unconfirmed"
     # a pump number on a pump device is not needed, on the doser it is
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "dose", {"device_id": coordinator.controller_device_id, "amount": 1}, blocking=True)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_update_while_the_last_one_is_still_checked(hass: HomeAssistant, start_mock) -> None:
+    """Firmware 0.1.8 and newer"""
+    entry = await _setup(hass, start_mock(FIRMWARE="unconfirmed"))
+    with pytest.raises(HomeAssistantError) as err:
+        await entry.runtime_data.coordinator.async_install_update()
+    assert err.value.translation_key == "err_ota_unconfirmed"
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -584,7 +587,7 @@ async def test_config_flow_unreachable(hass: HomeAssistant, socket_enabled) -> N
     assert result["errors"] == {"base": "cannot_connect"}
 
 
-def _zeroconf(vendor: str = "LG Aquatic Life", short_id: str = "1122", addresses: tuple[str, ...] = ("192.0.2.10",)):
+def _zeroconf(vendor: str = "LG Aquatic Life", short_id: str = MAC[-4:], addresses: tuple[str, ...] = ("192.0.2.10",)):
     from ipaddress import ip_address
 
     from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
@@ -601,7 +604,7 @@ async def test_zeroconf_discovery(hass: HomeAssistant) -> None:
     """A doser announced over mDNS asks for the API key; other vendors and known devices are ignored."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "zeroconf"}, data=_zeroconf())
     assert result["type"] == "form" and result["step_id"] == "zeroconf_confirm"
-    assert result["description_placeholders"]["host"] == "lgal-doser-1122.local"
+    assert result["description_placeholders"]["host"] == f"lgal-doser-{MAC[-4:]}.local"
 
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "zeroconf"}, data=_zeroconf(vendor="Other"))
     assert result["type"] == "abort" and result["reason"] == "not_lgal"
@@ -615,7 +618,7 @@ async def test_zeroconf_discovery(hass: HomeAssistant) -> None:
         asked.append(api.host)
         if api.host != "192.0.2.10":
             raise LgalConnectionError("no answer")
-        return identity_from_info({"device": {"mac": "AA:BB:CC:00:11:22"}})
+        return identity_from_info({"device": {"mac": MAC}})
 
     async def announce(*addresses: str) -> None:
         result = await hass.config_entries.flow.async_init(

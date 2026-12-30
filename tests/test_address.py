@@ -21,6 +21,8 @@ from custom_components.lg_aquatic_life.api import LgalApi
 from custom_components.lg_aquatic_life.const import ADDRESS_FAMILY, DOMAIN
 from custom_components.lg_aquatic_life.ui_proxy import BASE
 
+from conftest import MAC
+
 NAME = "lgal-doser.local"
 
 
@@ -111,4 +113,4 @@ async def test_the_name_counts_when_the_device_left_the_address(mock_device: str
         api._live = Mock(closed=False, get_extra_info=lambda name: ("127.0.0.1", 9))
         assert api.address == "127.0.0.1:9"
         answers = await asyncio.gather(api.identify(), api.identify())
-        assert [a.mac for a in answers] == ["aabbcc001122"] * 2 and api.address == mock_device
+        assert [a.mac for a in answers] == [MAC] * 2 and api.address == mock_device

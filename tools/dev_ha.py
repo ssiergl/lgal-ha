@@ -116,8 +116,7 @@ async def onboard() -> None:
 
 def main() -> None:
     prepare()
-    mock = subprocess.Popen([sys.executable, str(DOSER_REPO / "tools/mock/webui_server.py"), str(DOSER_REPO), str(MOCK_PORT)],
-                            cwd=DOSER_REPO / "tools/mock")
+    mock = subprocess.Popen([sys.executable, str(DOSER_REPO / "tools/mock/doser.py"), str(MOCK_PORT)])
     ha = subprocess.Popen([sys.executable, "-m", "homeassistant", "-c", str(CONFIG)])
     try:
         wait_port(f"{HA}/manifest.json")

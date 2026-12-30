@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.lg_aquatic_life.const import DOMAIN
 from custom_components.lg_aquatic_life.ui_proxy import BASE, PANEL, _cookie, firmware_supported
 
-MAC = "aabbcc001122"  # the mock's MAC AA:BB:CC:00:11:22
+from conftest import MAC
 
 
 async def _setup(hass: HomeAssistant, host: str, options: dict | None = None) -> MockConfigEntry:

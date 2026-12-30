@@ -33,7 +33,7 @@ jobs:
         with:
           repository: ssiergl/lgal-doser
           path: lgal_doser
-          submodules: true  # the mock reads lgal-core (settings.h)
+          submodules: true  # the mock is built on that of lgal-core
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pip
@@ -59,7 +59,7 @@ jobs:
         with:
           repository: ssiergl/lgal-doser
           path: lgal_doser
-          submodules: true  # the mock reads lgal-core (settings.h)
+          submodules: true  # the mock is built on that of lgal-core
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pip
