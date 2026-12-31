@@ -12,16 +12,18 @@ Netz über dessen REST-API und eine Live-WebSocket-Verbindung an: keine Cloud, k
 zusätzlichen Container. Geräte im Netz werden von selbst gefunden (mDNS); du fügst nur einen
 API-Schlüssel ein.
 
-Erster Gerätetyp ist der **LGAL Doser** (1 bis 5 Pumpenköpfe, Firmware `lgal_doser`). Die Integration
-ist für weitere Gerätetypen gebaut: Jeder ist ein kleines Modul (siehe
+Sie kennt den **LGAL Doser** (1 bis 5 Pumpenköpfe, Firmware `lgal_doser`) und das **LGAL Meter** (pH,
+Leitfähigkeit und Salinität oder nur die Temperatur, Firmware `lgal_meter`) und ist für weitere
+Gerätetypen gebaut: Jeder ist ein kleines Modul (siehe
 [Einen Gerätetyp hinzufügen](#einen-gerätetyp-hinzufügen)).
 
-Dashboard-Karten sind dabei (eine Übersicht aller Pumpen, je Aufgabe einer Pumpe eine Karte, das Gerät
-und ein Verlaufsdiagramm), dazu eine **Dashboard-Vorlage**, die eine Übersicht und je Pumpe eine Seite
-von selbst aufbaut. Die Integration trägt sie selbst als Dashboard-Ressourcen ein.
+Für den Doser sind Dashboard-Karten dabei (eine Übersicht aller Pumpen, je Aufgabe einer Pumpe eine
+Karte, das Gerät und ein Verlaufsdiagramm), dazu eine **Dashboard-Vorlage**, die eine Übersicht und je
+Pumpe eine Seite von selbst aufbaut. Die Integration trägt sie selbst als Dashboard-Ressourcen ein. Die
+Messwerte eines Meters sind gewöhnliche Sensoren, für die Karten von Home Assistant.
 
 Voraussetzung: **Home Assistant 2026.10** oder neuer (die Pumpen sind Untergeräte des Dosers). Ab
-Firmware 0.1.1 kommen die Funktionen für einen leeren Behälter (Alarm, Pausieren, Menge seit leer),
+Doser-Firmware 0.1.1 kommen die Funktionen für einen leeren Behälter (Alarm, Pausieren, Menge seit leer),
 Schlauch leeren, die Boost-Vorschau und die Sperrzeit-Option „Nachfragen“ dazu, ab 0.1.8 der Alarm
 für eine ausgefallene oder verpasste Dosis; mit älterer Firmware fehlen nur diese Entitäten und Optionen.
 
@@ -55,27 +57,28 @@ Home-Assistant-Konfiguration kopieren und neu starten.
 
 ## Einrichtung
 
-1. In der Weboberfläche des Dosers auf die **Profi**-Ansicht schalten und **Einstellungen → Anmeldung →
-   API-Schlüssel** öffnen. Einen Schlüssel für Home Assistant anlegen und kopieren (`lgal_…`). Ab
-   Firmware 0.1.8 wählst du dabei, was der Schlüssel darf: *Steuern* reicht für alles, was diese
+1. In der Weboberfläche des Geräts auf die **Profi**-Ansicht schalten und **Einstellungen → Anmeldung →
+   API-Schlüssel** öffnen. Einen Schlüssel für Home Assistant anlegen und kopieren (`lgal_…`). Du wählst
+   dabei, was der Schlüssel darf (ein Doser ab Firmware 0.1.8): *Steuern* reicht für alles, was diese
    Integration tut, *Nur lesen*, wenn Home Assistant das Gerät nur lesen soll (siehe unten). Ein Gerät
    hält bis zu vier Schlüssel; wird der Schlüssel gelöscht, ist Home Assistant wieder ausgesperrt.
-2. In Home Assistant erscheint der Doser meist unter **Einstellungen → Geräte & Dienste → Entdeckt**.
+2. In Home Assistant erscheint das Gerät meist unter **Einstellungen → Geräte & Dienste → Entdeckt**.
    *Hinzufügen* klicken und den Schlüssel einfügen. Sonst die Integration **LG Aquatic Life**
-   hinzufügen und Adresse (`lgal-doser-xxxx.local` oder die IP-Adresse) und Schlüssel eingeben.
+   hinzufügen und Adresse (`lgal-doser-xxxx.local`, `lgal-meter-ph-xxxx.local` oder die IP-Adresse) und
+   Schlüssel eingeben.
 3. Der Einrichtungsassistent des Geräts muss abgeschlossen sein; bis dahin meldet die Integration das.
 
 Wird der Schlüssel am Gerät gelöscht oder ersetzt, fragt Home Assistant nach einem neuen
 (erneute Authentifizierung).
 
 **Nur lesen oder steuern.** Beim Hinzufügen wählst du, ob Home Assistant das Gerät **steuern** darf
-(dosieren, stoppen, Schlauch füllen, kalibrieren, Zeitpläne und Einstellungen ändern, Firmware
-installieren). Standard ist aus: Home Assistant **liest** dann nur. Alle Werte bleiben sichtbar, die
-Einstellungen (Betriebsart, Geschwindigkeit, Tageslimit, Behältergröße, …) erscheinen als Sensoren statt
-als Bedienelemente, Aktionen, die etwas ändern, werden abgelehnt, und die Karten zeigen nur Werte (die
-Dashboard-Vorlage lässt die Bedienkarten weg). Ändern jederzeit unter **Einstellungen → Geräte &
-Dienste → LG Aquatic Life → Konfigurieren**; das Gerät wird dann mit den anderen Entitäten neu
-eingerichtet. Vor dieser Option hinzugefügte Geräte behalten die Steuerung.
+(Einstellungen ändern, Firmware installieren, bei einem Doser auch dosieren, stoppen, Schlauch füllen,
+kalibrieren und Zeitpläne ändern). Standard ist aus: Home Assistant **liest** dann nur. Alle Werte
+bleiben sichtbar, die Einstellungen (Betriebsart, Geschwindigkeit, Tageslimit, Behältergröße, …)
+erscheinen als Sensoren statt als Bedienelemente, Aktionen, die etwas ändern, werden abgelehnt, und die
+Karten zeigen nur Werte (die Dashboard-Vorlage lässt die Bedienkarten weg). Ändern jederzeit unter
+**Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren**; das Gerät wird dann mit den
+anderen Entitäten neu eingerichtet. Vor dieser Option hinzugefügte Geräte behalten die Steuerung.
 *Neu konfigurieren* am Eintrag der Integration ändert Adresse und Schlüssel. Ein per IP-Adresse
 hinzugefügtes Gerät bekommt seine neue Adresse über mDNS, wenn DHCP ihm eine andere gibt.
 
@@ -84,7 +87,7 @@ hinzugefügtes Gerät bekommt seine neue Adresse über mDNS, wenn DHCP ihm eine 
 Optional, standardmäßig aus: **Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren →
 Weboberfläche in der Seitenleiste** zeigt die eigene Weboberfläche des Geräts unter **LG Aquatic Life**
 in der Seitenleiste, zu Hause und unterwegs über Home Assistant Cloud (Nabu Casa) oder einen anderen
-Fernzugriff auf Home Assistant. Dafür braucht der Doser Firmware **0.1.3-rc.2** oder neuer (die Option
+Fernzugriff auf Home Assistant. Ein Doser braucht dafür Firmware **0.1.3-rc.2** oder neuer (die Option
 meldet es, wenn das Gerät eine ältere hat). Sind mehrere Geräte eingeschaltet, gibt es eine Geräteauswahl.
 
 - Nur **Administratoren** von Home Assistant sehen das Panel und können die Seiten öffnen.
@@ -158,16 +161,43 @@ Geräts in Home Assistant.
 | Firmware | Update | eine veröffentlichte Firmware aus Home Assistant installieren, mit Fortschritt |
 | Ereignisse | Ereignis | Systemereignisse, Sperrregeln, Alarme |
 
+### Je Meter
+
+Welche Entitäten es gibt, hängt vom Gerät ab: LGAL Meter pH, LGAL Meter EC oder LGAL Meter Temp. Wird
+daraus ein anderes (`tools/provision.py --kind` seiner Firmware), verschwinden die Entitäten der alten
+Art. Dann ändert sich auch sein Netzwerkname, also die neue Adresse unter *Neu konfigurieren* eintragen,
+außer das Gerät wurde mit seiner IP-Adresse hinzugefügt.
+
+| Entität | Typ | Hinweise |
+|---|---|---|
+| pH | Sensor | LGAL Meter pH |
+| Salinität, Leitfähigkeit | Sensoren | LGAL Meter EC: PSU und µS/cm bei 25 °C |
+| Temperatur | Sensor | nicht, wenn das Meter mit einer festen rechnet |
+| Sonde, Temperaturfühler | Sensoren | Zustände: Bereit, Startet, Kalibrierung, Nicht kalibriert, Kein brauchbarer Wert, Kein EZO, … |
+| Zustand der Sonde | Sensor | LGAL Meter pH: Gut, Altert, Verbraucht, Zweifelhaft, aus der letzten Kalibrierung; Steilheit und Versatz als Attribute |
+| Kalibriert am, Nächste Kalibrierung | Sensoren | die zweite nur für pH |
+| Kalibrierung fällig | Binärsensor | LGAL Meter pH |
+| Wasser, Temperatur des Wassers, Feste Temperatur, Kalibrier-Erinnerung | Auswahlen, Zahlen | die Einstellungen des Meters |
+| Untere und obere Grenze von pH, Salinität (im Süßwasser Leitfähigkeit) und Temperatur | Zahlen | außerhalb davon gibt es einen Alarm; 0 bei der unteren und die größte Zahl bei der oberen heißen keine Grenze |
+| Alarm, Warnung | Binärsensoren | dieselben Regeln wie die Status-LED des Geräts; die Bedingungen als Attribut |
+| Uhr, Versorgung, Live-Verbindung | Binärsensoren | |
+| Versorgungsspannung, letzter Start, Netzwerk, LED, Neustart, Firmware | | wie bei einem Doser |
+
+Kalibriert wird am Gerät oder in seiner Weboberfläche, nicht aus Home Assistant.
+
 ### Aktualisierung
 
-Live-Werte (Aktivität, Fortschritt, Behälter, heute dosiert) kommen als Push über den WebSocket, sofort
-und mindestens alle 10 s. Alles andere wird alle 30 s abgefragt (alle 10 s, solange die
+Live-Werte eines Dosers (Aktivität, Fortschritt, Behälter, heute dosiert) kommen als Push über den
+WebSocket, sofort und mindestens alle 10 s. Ebenso ein neuer Zustand eines Meters, zum Beispiel eine
+Sonde ohne brauchbaren Wert; seine Messwerte werden abgefragt, denn sie bewegen sich immer ein wenig, und
+Home Assistant speichert jede Änderung. Alles andere wird alle 30 s abgefragt (alle 10 s, solange die
 Live-Verbindung fehlt); Zeitpläne, Systeminfos, LED und Firmware-Stand alle 5 Minuten und um
 Mitternacht.
 
 ## Aktionen
 
-Alle Aktionen nehmen ein `device_id`: ein **Pumpengerät** oder den **Doser** zusammen mit `pump: 1…5`.
+Die Aktionen sind für den Doser. Alle nehmen ein `device_id`: ein **Pumpengerät** oder den **Doser**
+zusammen mit `pump: 1…5`.
 
 | Aktion | Was sie tut |
 |---|---|
@@ -213,7 +243,7 @@ response_variable: history
 
 ## Ereignisse
 
-Alles, was das Gerät in seiner Historie aufzeichnet (Dosierungen, ausgelassene Dosen, Füllen, Leeren,
+Alles, was ein Doser in seiner Historie aufzeichnet (Dosierungen, ausgelassene Dosen, Füllen, Leeren,
 Kalibrierung, Behälter, Pumpenschlauch, Alarme, Boost, Änderungen an Betriebsart und Zeitplan,
 Systemereignisse), ist
 
@@ -376,16 +406,16 @@ type: custom:lgal-doser-history-card
 
 ## REST/WebSocket oder MQTT?
 
-Der Doser kann auch an einen MQTT-Broker senden, mit *Home-Assistant-Discovery*. Das ist der Weg ohne
+Die Geräte können auch an einen MQTT-Broker senden, mit *Home-Assistant-Discovery*. Das ist der Weg ohne
 diese Integration (oder für andere Systeme, die MQTT lesen): Das Gerät erscheint dann über die
-MQTT-Integration mit Sensoren je Pumpe und, wenn erlaubt, ein paar Steuerungen.
+MQTT-Integration mit seinen Sensoren (beim Doser je Pumpe) und, wenn erlaubt, ein paar Steuerungen.
 
 Diese Integration nutzt **kein** MQTT, sondern spricht direkt mit dem Gerät. Damit steht alles zur
 Verfügung, was das Gerät kann (Zeitpläne, Kalibrierung, Boost, Sperrzeiten, Historie,
 Firmware-Updates, Karten), ohne Broker und mit verständlichen Fehlermeldungen.
 
 **Für Home Assistant nur einen der beiden Wege nutzen.** Mit dieser Integration in den MQTT-Einstellungen
-des Dosers die *Home-Assistant-Discovery* ausschalten (oder MQTT ganz), sonst erscheint jede Pumpe
+des Geräts die *Home-Assistant-Discovery* ausschalten (oder MQTT ganz), sonst erscheint alles
 doppelt. MQTT für andere Abnehmer (Node-RED, Logger, …) kann an bleiben.
 
 ## Fehlersuche
@@ -413,8 +443,10 @@ logger:
 Den Gerätetyp bestimmt `firmware.project` aus `/api/v1/system/info`. Ein neuer braucht
 
 1. eine Unterklasse von `LgalCoordinator` (`coordinator.py`), die ihre Daten aus den Endpunkten des
-   Geräts füllt (`doser.py` ist das Beispiel),
-2. ihre Entitätsbeschreibungen in einem `ModelEntities` (`doser_entities.py`),
+   Geräts füllt (`meter.py` ist das kurze Beispiel); was jedes Gerät von seiner Core-Firmware hat, liest
+   sie von selbst: Systeminfos, Status-LED und Firmware-Update,
+2. ihre Entitätsbeschreibungen in einem `ModelEntities` (`meter_entities.py`), neben denen, die jedes
+   Gerät hat (`core_entities.py`),
 3. einen Eintrag in `DEVICE_TYPES` (`models.py`) und die Texte in `tools/gen_translations.py`.
 
 Konfigurationsablauf, Erkennung, API-Schlüssel, die Live-Verbindung, Übersetzung der Gerätefehler,
@@ -431,13 +463,14 @@ python3 -m venv .venv
 `requirements_test.txt` legt Home Assistant (über pytest-homeassistant-custom-component), dessen
 Frontend für den Prüfstand und pytest-playwright für die Browser-Tests auf feste Versionen fest.
 
-Die Tests starten den Geräte-Mock der Firmware aus einem daneben liegenden Checkout von
+Die Tests starten die Geräte-Mocks der Firmware aus daneben liegenden Checkouts von
 [lgal-doser](https://github.com/ssiergl/lgal-doser) (`../lgal-doser` oder `../lgal_doser`, oder
-`LGAL_DOSER_REPO`) und lassen die Integration in einem echten Home-Assistant-Core laufen: Einrichtung,
-Untergeräte, Dosieren über die Live-Verbindung, Füllen, Kalibrieren, Zeitpläne, Boost,
-Historien-Ereignisse, übersetzte Fehler, Konfigurationsablauf und erneute Authentifizierung, die
-Weboberfläche in der Seitenleiste; dazu Prüfungen, dass Übersetzungen, Symbole, Aktionen und die
-Kartendatei zusammenpassen.
+`LGAL_DOSER_REPO`) und [lgal-meter](https://github.com/ssiergl/lgal-meter) (genauso mit `meter`) und lassen
+die Integration in einem echten Home-Assistant-Core laufen: Einrichtung, Untergeräte, Dosieren über die
+Live-Verbindung, Füllen, Kalibrieren, Zeitpläne, Boost, Historien-Ereignisse, die drei Arten von Metern,
+ihre Zustände, Einstellungen und Alarme, übersetzte Fehler, Konfigurationsablauf und erneute
+Authentifizierung, die Weboberfläche in der Seitenleiste; dazu Prüfungen, dass Übersetzungen, Symbole,
+Aktionen und die Kartendatei zusammenpassen.
 
 Die Übersetzungen werden erzeugt: `tools/gen_translations.py` bearbeiten und ausführen
 
@@ -445,7 +478,7 @@ Die Übersetzungen werden erzeugt: `tools/gen_translations.py` bearbeiten und au
 python3 tools/gen_translations.py custom_components/lg_aquatic_life/translations
 ```
 
-`tools/dev_ha.py` startet einen kompletten lokalen Prüfstand: den Geräte-Mock und Home Assistant (mit
+`tools/dev_ha.py` startet einen kompletten lokalen Prüfstand: den Geräte-Mock des Dosers und Home Assistant (mit
 installiertem `home-assistant-frontend`) in `./config`, eingerichtet mit einem Testbenutzer, dem
 Mock-Doser und einem Dashboard aus der Dashboard-Vorlage, unter `http://127.0.0.1:8123/lgal-dev` (Benutzer
 `dev`, Passwort `dev-password`).
@@ -468,7 +501,7 @@ weg.
 
 GitHub Actions führen die Unit- und Browser-Tests bei jedem Push, Pull Request und Release aus,
 hassfest und die HACS-Prüfung zusätzlich wöchentlich (`.github/workflows/`). Die Tests laufen in einem
-Debian-13-Container (`python:3.14-slim-trixie`) mit dem Geräte-Mock aus einem Checkout von lgal-doser;
+Debian-13-Container (`python:3.14-slim-trixie`) mit den Geräte-Mocks aus Checkouts der Firmware;
 *Actions* › *Tests* › *Run workflow* startet sie von Hand. Dort macht `LGAL_CI=1` aus einem fehlenden
 Mock oder Prüfstand einen Fehler statt übersprungener Tests.
 Die Browser-Tests bauen ihre Karten auf einem eigenen Dashboard auf (`lgal-e2e`, am Ende entfernt),
