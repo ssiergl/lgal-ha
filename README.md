@@ -171,6 +171,7 @@ by its IP address.
 | Calibrated at, Next calibration | sensors | the second only for pH |
 | Calibration due | binary sensor | LGAL Meter pH |
 | Water, Temperature of the water, Fixed temperature, Calibration reminder | selects, numbers | the settings of the meter |
+| Lower and upper limit of pH, salinity (in fresh water conductivity) and temperature | numbers | beyond them there is an alarm; 0 for the lower and the largest number for the upper one mean no limit |
 | Alarm, Warning | binary sensors | same rules as the device's status LED; the conditions as attribute |
 | Clock, Supply, Live connection | binary sensors | |
 | Supply voltage, last start, network, LED, restart, firmware | | the same as for a doser |

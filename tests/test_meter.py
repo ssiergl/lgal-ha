@@ -24,12 +24,16 @@ from custom_components.lg_aquatic_life.const import DOMAIN
 from conftest import MAC
 
 # the entities a meter has by its kind, besides those of every device
+def _limits(name: str) -> set[str]:
+    return {f"number.{name}_low", f"number.{name}_high"}
+
+
 PROBE = {"sensor.probe_state", "number.fixed_celsius", "select.water", "select.temperature_source"}
-SENSOR = {"sensor.temperature", "sensor.temperature_state"}
+SENSOR = {"sensor.temperature", "sensor.temperature_state"} | _limits("temperature")
 PH = {"sensor.ph", "sensor.condition", "sensor.calibrated_at", "sensor.next_calibration", "binary_sensor.calibration_due",
-      "number.remind_months"}
-EC = {"sensor.salinity", "sensor.conductivity", "sensor.calibrated_at"}
-OWN = PROBE | SENSOR | PH | EC
+      "number.remind_months"} | _limits("ph")
+EC = {"sensor.salinity", "sensor.conductivity", "sensor.calibrated_at"} | _limits("salinity")
+OWN = PROBE | SENSOR | PH | EC | _limits("conductivity")
 
 
 async def _setup(hass: HomeAssistant, host: str, control: bool = True) -> MockConfigEntry:
@@ -131,9 +135,49 @@ async def test_settings(hass: HomeAssistant, start_meter) -> None:
         target = {"entity_id": _state(hass, f"{platform}.{key}").entity_id}
         await hass.services.async_call(platform, service, target | value, blocking=True)
     config = await _ask(host, "/api/v1/meter/config")
-    assert config == {"water": "fresh", "remind_months": 6, "fixed_celsius": 24.5, "temperature_source": "sensor"}
+    assert {k: v for k, v in config.items() if k != "limits"} == {
+        "water": "fresh", "remind_months": 6, "fixed_celsius": 24.5, "temperature_source": "sensor"}
     assert _state(hass, "select.water").state == "fresh"
     assert _state(hass, "sensor.next_calibration").state < (dt_util.utcnow() + timedelta(days=200)).isoformat()
+    await _unload(hass, entry)
+
+
+async def test_limits(hass: HomeAssistant, start_meter) -> None:
+    host = start_meter(DEMO="1")  # pH 8.213
+    entry = await _setup(hass, host)
+    await _until(hass, lambda: entry.runtime_data.coordinator.ws_connected)
+
+    async def put(key: str, value: float) -> None:
+        target = {"entity_id": _state(hass, f"number.{key}").entity_id}
+        await hass.services.async_call("number", "set_value", target | {"value": value}, blocking=True)
+
+    async def limits(name: str) -> dict:
+        return (await _ask(host, "/api/v1/meter/config"))["limits"][name]
+
+    # none is at the end of the range
+    assert [_state(hass, f"number.ph_{side}").state for side in ("low", "high")] == ["0", "14"]
+    await put("ph_high", 8.6)
+    assert await limits("ph") == {"low": None, "high": 8.6} and _state(hass, "number.ph_high").state == "8.6"
+    assert _state(hass, "binary_sensor.alarm").state == "off"
+    await put("ph_low", 8.3)
+    await _until(hass, lambda: _state(hass, "binary_sensor.alarm").state == "on")
+    assert _state(hass, "binary_sensor.alarm").attributes["conditions"] == ["ph_low"]
+    await put("ph_low", 0)
+    await _until(hass, lambda: _state(hass, "binary_sensor.alarm").state == "off")
+    assert await limits("ph") == {"low": None, "high": 8.6}
+    with pytest.raises(HomeAssistantError):  # the lower one is above the upper one
+        await put("ph_low", 9)
+    await _unload(hass, entry)
+
+
+async def test_the_water_says_which_value_has_limits(hass: HomeAssistant, start_meter) -> None:
+    entry = await _setup(hass, start_meter(KIND="ec"))
+    assert _own(hass, entry) == PROBE | SENSOR | EC
+    water = _state(hass, "select.water").entity_id
+    await hass.services.async_call("select", "select_option", {"entity_id": water, "option": "fresh"}, blocking=True)
+    own = (PROBE | SENSOR | EC | _limits("conductivity")) - _limits("salinity")
+    await _until(hass, lambda: entry.state is ConfigEntryState.LOADED and _own(hass, entry) == own)
+    assert _state(hass, "number.conductivity_high").state == "500000"
     await _unload(hass, entry)
 
 

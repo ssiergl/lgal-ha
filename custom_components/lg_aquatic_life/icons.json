@@ -112,6 +112,30 @@
       "remind_months": {
         "default": "mdi:calendar-refresh"
       },
+      "ph_low": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "ph_high": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "salinity_low": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "salinity_high": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "conductivity_low": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "conductivity_high": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "temperature_low": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "temperature_high": {
+        "default": "mdi:arrow-collapse-up"
+      },
       "retract_rev": {
         "default": "mdi:rotate-left"
       },
@@ -283,6 +307,30 @@
       },
       "remind_months": {
         "default": "mdi:calendar-refresh"
+      },
+      "ph_low": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "ph_high": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "salinity_low": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "salinity_high": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "conductivity_low": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "conductivity_high": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "temperature_low": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "temperature_high": {
+        "default": "mdi:arrow-collapse-up"
       },
       "retract_rev": {
         "default": "mdi:rotate-left"

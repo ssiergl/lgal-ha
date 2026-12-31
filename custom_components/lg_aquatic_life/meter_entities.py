@@ -36,6 +36,10 @@ def _only(*kinds: str) -> dict[str, Any]:
 
 # with a probe, also when it is not known yet which one
 WITH_PROBE = {"exists_fn": lambda c, _n: c.kind != "temp", "gone_fn": lambda c, _n: c.kind == "temp"}
+IN_SEA_WATER = {"exists_fn": lambda c, _n: c.kind == "ec" and c.salinity_counts,
+                "gone_fn": lambda c, _n: c.kind is not None and not (c.kind == "ec" and c.salinity_counts)}
+IN_FRESH_WATER = {"exists_fn": lambda c, _n: c.kind == "ec" and not c.salinity_counts,
+                  "gone_fn": lambda c, _n: c.kind is not None and (c.kind != "ec" or c.salinity_counts)}
 WITH_SENSOR = {"exists_fn": lambda c, _n: c.has_sensor, "gone_fn": lambda c, _n: not c.has_sensor}
 
 
@@ -57,6 +61,20 @@ def _calibrated_attrs(c, _n: int) -> dict[str, Any]:
     if c.kind == "ec":
         out["cell_constant"] = c.data.details.get("k")
     return out
+
+
+def _limits(name: str, value: str, top: float, step: float, **more: Any) -> tuple[LgalNumberDescription, ...]:
+    """The lower and the upper limit of a value. A number cannot be empty: the end of the range is no limit"""
+
+    def number(side: str, none: float) -> LgalNumberDescription:
+        return LgalNumberDescription(
+            key=f"{name}_{side}", translation_key=f"{name}_{side}", entity_category=EntityCategory.CONFIG,
+            native_min_value=0, native_max_value=top, native_step=step, mode=NumberMode.BOX, **more,
+            value_fn=lambda c, _n: none if c.limit(value, side) is None else c.limit(value, side),
+            set_fn=lambda c, _n, v: c.async_config(limits={value: {side: None if v == none else round(float(v), 2)}}),
+        )
+
+    return number("low", 0), number("high", top)
 
 
 SENSORS = (
@@ -136,6 +154,12 @@ NUMBERS = (
         value_fn=lambda c, _n: c.data.config.get("remind_months"),
         set_fn=lambda c, _n, v: c.async_config(remind_months=int(v)),
     ),
+    *_limits("ph", "ph", 14, 0.01, **_only("ph"), device_class=NumberDeviceClass.PH),
+    *_limits("salinity", "psu", 50, 0.1, **IN_SEA_WATER, native_unit_of_measurement="PSU"),
+    *_limits("conductivity", "us_cm", 500000, 1, **IN_FRESH_WATER, device_class=NumberDeviceClass.CONDUCTIVITY,
+             native_unit_of_measurement=UnitOfConductivity.MICROSIEMENS_PER_CM),
+    *_limits("temperature", "celsius", 50, 0.1, **WITH_SENSOR, device_class=NumberDeviceClass.TEMPERATURE,
+             native_unit_of_measurement=UnitOfTemperature.CELSIUS),
     *core_entities.NUMBERS,
 )
 

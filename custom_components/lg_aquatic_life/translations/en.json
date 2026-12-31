@@ -263,6 +263,30 @@
       "remind_months": {
         "name": "Calibration reminder"
       },
+      "ph_low": {
+        "name": "pH, lower limit"
+      },
+      "ph_high": {
+        "name": "pH, upper limit"
+      },
+      "salinity_low": {
+        "name": "Salinity, lower limit"
+      },
+      "salinity_high": {
+        "name": "Salinity, upper limit"
+      },
+      "conductivity_low": {
+        "name": "Conductivity, lower limit"
+      },
+      "conductivity_high": {
+        "name": "Conductivity, upper limit"
+      },
+      "temperature_low": {
+        "name": "Temperature, lower limit"
+      },
+      "temperature_high": {
+        "name": "Temperature, upper limit"
+      },
       "retract_rev": {
         "name": "Anti-drip retract"
       },
@@ -447,6 +471,30 @@
       },
       "remind_months": {
         "name": "Calibration reminder"
+      },
+      "ph_low": {
+        "name": "pH, lower limit"
+      },
+      "ph_high": {
+        "name": "pH, upper limit"
+      },
+      "salinity_low": {
+        "name": "Salinity, lower limit"
+      },
+      "salinity_high": {
+        "name": "Salinity, upper limit"
+      },
+      "conductivity_low": {
+        "name": "Conductivity, lower limit"
+      },
+      "conductivity_high": {
+        "name": "Conductivity, upper limit"
+      },
+      "temperature_low": {
+        "name": "Temperature, lower limit"
+      },
+      "temperature_high": {
+        "name": "Temperature, upper limit"
       },
       "retract_rev": {
         "name": "Anti-drip retract"

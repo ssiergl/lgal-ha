@@ -15,8 +15,8 @@ All notable changes to the Home Assistant integration. The format follows
 
 - The **LGAL Meter**: pH, conductivity and salinity, or only the temperature, the states of probe and
   temperature sensor, the condition of a pH probe, the last and the next calibration, the settings of the
-  meter, its alarms like the status LED shows them, and everything the devices have in common. Its web
-  interface can appear in the sidebar too.
+  meter with its limits, its alarms like the status LED shows them, and everything the devices have in common.
+  Its web interface can appear in the sidebar too.
 
 ## 0.7.3 – 2026-12-30
 
