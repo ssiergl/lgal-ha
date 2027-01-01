@@ -79,8 +79,10 @@ erscheinen als Sensoren statt als Bedienelemente, Aktionen, die etwas ändern, w
 Karten zeigen nur Werte (die Dashboard-Vorlage lässt die Bedienkarten weg). Ändern jederzeit unter
 **Einstellungen → Geräte & Dienste → LG Aquatic Life → Konfigurieren**; das Gerät wird dann mit den
 anderen Entitäten neu eingerichtet. Vor dieser Option hinzugefügte Geräte behalten die Steuerung.
-*Neu konfigurieren* am Eintrag der Integration ändert Adresse und Schlüssel. Ein per IP-Adresse
-hinzugefügtes Gerät bekommt seine neue Adresse über mDNS, wenn DHCP ihm eine andere gibt.
+*Neu konfigurieren* am Eintrag der Integration ändert Adresse und Schlüssel. Eine neue Adresse wird von
+selbst übernommen (mDNS): wenn DHCP eine andere IP-Adresse vergibt, oder wenn sich der `.local`-Name
+ändert, weil das Gerät einen anderen Namen bekommen hat. Nur ein Name, den dein Router dem Gerät gibt,
+bleibt so, wie du ihn eingetragen hast.
 
 ### Weboberfläche in der Seitenleiste
 
@@ -165,8 +167,7 @@ Geräts in Home Assistant.
 
 Welche Entitäten es gibt, hängt vom Gerät ab: LGAL Meter pH, LGAL Meter EC oder LGAL Meter Temp. Wird
 daraus ein anderes (`tools/provision.py --kind` seiner Firmware), verschwinden die Entitäten der alten
-Art. Dann ändert sich auch sein Netzwerkname, also die neue Adresse unter *Neu konfigurieren* eintragen,
-außer das Gerät wurde mit seiner IP-Adresse hinzugefügt.
+Art. Auch sein `.local`-Name ändert sich dann, und Home Assistant übernimmt ihn.
 
 | Entität | Typ | Hinweise |
 |---|---|---|
