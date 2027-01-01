@@ -263,7 +263,7 @@ dashboard resources automatically (storage mode). In YAML mode add the resource 
 ```yaml
 lovelace:
   resources:
-    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.7.3
+    - url: /lg_aquatic_life_static/lgal-cards.js?v=0.8.0
       type: module
 ```
 
