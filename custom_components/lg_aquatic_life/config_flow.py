@@ -110,14 +110,15 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
         host = discovery_info.host
         short_id = str(props.get("id") or "").lower()
         hostname = discovery_info.hostname.rstrip(".").removesuffix(".local")
-        # The MAC is the unique id; mDNS only has the last four hex digits. Known devices are
-        # recognised by their address (hostname or IP) and get a changed IP address.
+        # The MAC is the unique id; mDNS only has its last four hex digits. They are enough to recognise a
+        # known device. Its address counts only without them: another device may have it by now.
         for entry in self._async_current_entries(include_ignore=False):
-            known = entry.data.get(CONF_HOST, "")
-            same_id = bool(short_id and entry.unique_id and entry.unique_id.endswith(short_id))
-            if known in (host, hostname, f"{hostname}.local") or same_id:
-                # added by IP address: the address may have changed (DHCP)
-                if same_id and _is_ip(known) and (new := await self._current_address(entry, discovery_info)):
+            if short_id and entry.unique_id:
+                same = entry.unique_id.endswith(short_id)
+            else:
+                same = entry.data.get(CONF_HOST) in (host, hostname, f"{hostname}.local")
+            if same:
+                if new := await self._current_address(entry, discovery_info):
                     if self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOST: new}):
                         self.hass.config_entries.async_schedule_reload(entry.entry_id)
                 return self.async_abort(reason="already_configured")
@@ -131,16 +132,27 @@ class LgalConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _current_address(self, entry: ConfigEntry, info: ZeroconfServiceInfo) -> str | None:
         """The announced address where the device of this entry answers, None if nothing new is announced.
 
-        A router may also name an address the device had earlier, so none is taken over unchecked.
+        A device added by IP address may get another one (DHCP), one added by its .local name another name:
+        it follows from the name given in the web interface and from the kind of a meter. Any other name is
+        not the device's own and stays. A router may also name an address the device had earlier, so none is
+        taken over unchecked.
         """
-        known = entry.data[CONF_HOST]
-        addresses = [str(ip) for ip in info.ip_addresses if ip.version == 4]
+
+        def api(host: str) -> LgalApi:
+            return LgalApi(async_get_clientsession(self.hass, family=ADDRESS_FAMILY), host, entry.data[CONF_API_KEY])
+
+        known = api(entry.data[CONF_HOST]).host.lower()  # without the http:// of an address from the browser
+        if _is_ip(known):
+            addresses = [str(ip) for ip in info.ip_addresses if ip.version == 4]
+        elif known.endswith(".local"):
+            addresses = [info.hostname.rstrip(".").lower()]
+        else:
+            return None
         if addresses == [known]:
             return None
         for host in sorted(addresses, key=lambda address: address != known):  # the known one first
-            api = LgalApi(async_get_clientsession(self.hass, family=ADDRESS_FAMILY), host, entry.data[CONF_API_KEY])
             try:
-                if (await api.identify()).mac == entry.unique_id:
+                if (await api(host).identify()).mac == entry.unique_id:
                     return host
             except LgalError as err:
                 _LOGGER.debug("%s does not answer at the announced address %s: %s", entry.title, host, err)

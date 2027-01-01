@@ -18,6 +18,12 @@ All notable changes to the Home Assistant integration. The format follows
   meter with its limits, its alarms like the status LED shows them, and everything the devices have in common.
   Its web interface can appear in the sidebar too.
 
+### Fixed
+
+- A device that Home Assistant knows by its `.local` name was lost when that name changed, as it does when
+  the device gets a name in its own web interface. Home Assistant takes over the new name now, like a new IP
+  address, once the device answers there.
+
 ## 0.7.3 – 2026-12-30
 
 ### Fixed

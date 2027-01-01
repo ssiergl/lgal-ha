@@ -73,8 +73,9 @@ actions that change something are refused, and the cards show values only (the d
 out the control cards). Change it any time under **Settings → Devices & services → LG Aquatic Life →
 Configure**; the device is then set up again with the other entities. Devices added before this option
 keep control.
-*Reconfigure* on the integration entry changes address and key. A device added by IP address gets its
-new address from mDNS when DHCP hands out a different one.
+*Reconfigure* on the integration entry changes address and key. A new address is taken over by itself
+(mDNS): when DHCP hands out a different IP address, or when the `.local` name changes because the device
+got another name. Only a name that your router gives the device stays as you entered it.
 
 ### Web interface in the sidebar
 
@@ -158,8 +159,7 @@ Renaming a pump on the device (or with the *Name* entity) renames its device in 
 
 Which entities there are depends on the device: LGAL Meter pH, LGAL Meter EC or LGAL Meter Temp. When it
 becomes another one (`tools/provision.py --kind` of its firmware), the entities of the old kind go. Its
-network name then changes too, so enter the new address under *Reconfigure*, unless the device was added
-by its IP address.
+`.local` name changes too, and Home Assistant takes it over.
 
 | Entity | Type | Notes |
 |---|---|---|

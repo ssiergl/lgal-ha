@@ -14,8 +14,11 @@ import socket
 import subprocess
 import sys
 import time
+from ipaddress import ip_address
 
 import pytest
+
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -28,6 +31,20 @@ def _repo(device: str) -> pathlib.Path:
 
 DOSER_REPO = _repo("doser")
 MAC = "aabbccdde4f5"  # of every device mock (lgal_core/tools/mock/sys_mock.py), as the integration writes it
+
+
+def announced(
+    name: str = f"lgal-doser-{MAC[-4:]}.local",
+    addresses: tuple[str, ...] = ("192.0.2.10",),
+    vendor: str = "LG Aquatic Life",
+    short_id: str = MAC[-4:],
+) -> ZeroconfServiceInfo:
+    """What Home Assistant hands to the integration when a device announces itself over mDNS."""
+    return ZeroconfServiceInfo(
+        ip_address=ip_address(addresses[0]), ip_addresses=[ip_address(a) for a in addresses], port=80,
+        hostname=f"{name}.", type="_http._tcp.local.", name=f"LGAL Doser {short_id}._http._tcp.local.",
+        properties={"vendor": vendor, "type": "doser", "id": short_id},
+    )
 
 
 @pytest.fixture(autouse=True)

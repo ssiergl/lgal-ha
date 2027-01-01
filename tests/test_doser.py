@@ -21,7 +21,7 @@ from homeassistant.util import slugify
 from custom_components.lg_aquatic_life.api import DeviceIdentity, LgalApi, LgalConnectionError, identity_from_info
 from custom_components.lg_aquatic_life.const import DOMAIN
 
-from conftest import MAC
+from conftest import MAC, announced
 
 
 async def _setup(hass: HomeAssistant, host: str) -> MockConfigEntry:
@@ -587,26 +587,13 @@ async def test_config_flow_unreachable(hass: HomeAssistant, socket_enabled) -> N
     assert result["errors"] == {"base": "cannot_connect"}
 
 
-def _zeroconf(vendor: str = "LG Aquatic Life", short_id: str = MAC[-4:], addresses: tuple[str, ...] = ("192.0.2.10",)):
-    from ipaddress import ip_address
-
-    from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-
-    return ZeroconfServiceInfo(
-        ip_address=ip_address(addresses[0]), ip_addresses=[ip_address(a) for a in addresses], port=80,
-        hostname=f"lgal-doser-{short_id}.local.", type="_http._tcp.local.",
-        name=f"LGAL Doser {short_id}._http._tcp.local.",
-        properties={"vendor": vendor, "type": "doser", "id": short_id},
-    )
-
-
 async def test_zeroconf_discovery(hass: HomeAssistant) -> None:
     """A doser announced over mDNS asks for the API key; other vendors and known devices are ignored."""
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "zeroconf"}, data=_zeroconf())
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "zeroconf"}, data=announced())
     assert result["type"] == "form" and result["step_id"] == "zeroconf_confirm"
     assert result["description_placeholders"]["host"] == f"lgal-doser-{MAC[-4:]}.local"
 
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "zeroconf"}, data=_zeroconf(vendor="Other"))
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "zeroconf"}, data=announced(vendor="Other"))
     assert result["type"] == "abort" and result["reason"] == "not_lgal"
 
     # known device added by IP: the new address is taken over, not the old one a router still names
@@ -622,7 +609,7 @@ async def test_zeroconf_discovery(hass: HomeAssistant) -> None:
 
     async def announce(*addresses: str) -> None:
         result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": "zeroconf"}, data=_zeroconf(addresses=addresses))
+            DOMAIN, context={"source": "zeroconf"}, data=announced(addresses=addresses))
         assert result["type"] == "abort" and result["reason"] == "already_configured"
 
     with patch.object(LgalApi, "identify", identify), patch.object(hass.config_entries, "async_schedule_reload") as reload:
